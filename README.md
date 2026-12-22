@@ -97,12 +97,14 @@ The full report also has the steps, the build, the scene, the last keys pressed 
 
 ## Try it
 
-You need Unity 6000.7.1f1.
+The game's license doesn't allow sharing its files, so this repo has only the harness and the tests. You add them to your own copy of the game.
 
-1. Open the project and load `Assets/FPS/Scenes/MainScene`.
-2. Pick a session from the QA Harness menu at the top.
-3. Leave the mouse and keyboard alone until it stops.
-4. Choose Open Reports Folder and read `SUMMARY.md` in the newest folder.
+1. In Unity Hub, create a new project from the FPS Microgame template. I used Unity 6000.7.1f1 and template 5.1.6.
+2. Copy `Assets/QAHarness` and `Assets/Tests` from this repo into the project's `Assets` folder.
+3. Load `Assets/FPS/Scenes/MainScene`.
+4. Pick a session from the QA Harness menu at the top.
+5. Leave the mouse and keyboard alone until it stops.
+6. Choose Open Reports Folder and read `SUMMARY.md` in the newest folder.
 
 The AI agent needs an OpenAI key in an environment variable called `OPENAI_API_KEY`. The other agents don't need one. My first full AI session used about 18,000 tokens.
 
@@ -123,4 +125,4 @@ The game has to use Unity's Input System with WASD and mouse. I've only tried it
 
 ## Credits
 
-The game, its art and its sounds are Unity's FPS Microgame template and belong to Unity Technologies. My work is in `Assets/QAHarness` and `Assets/Tests`.
+The game is Unity's FPS Microgame and belongs to Unity Technologies. None of its files are in this repo.
