@@ -94,7 +94,7 @@ namespace QAHarness
             sb.AppendLine($"| Agent / seed | {agent} / {seed} |");
             sb.AppendLine($"| Duration | {ctx.SessionTime:0.0} s |");
             sb.AppendLine($"| Distance covered | {distance:0} m |");
-            sb.AppendLine($"| Level covered | {ctx.Coverage.Percent:0}% ({ctx.Coverage.VisitedCount} of {ctx.Coverage.Spots.Count} spots) |");
+            sb.AppendLine($"| Level covered | {ctx.Coverage.Percent:0}% ({ctx.Coverage.VisitedCount} of {ctx.Coverage.Spots.Count} spots{(ctx.Coverage.HitLimit ? ", map limit reached, not reliable" : "")}) |");
             sb.AppendLine($"| Ended because | {ctx.StopReason} |");
             sb.AppendLine($"| Issues found | {ctx.Bugs.Count} |");
             sb.AppendLine();
@@ -120,6 +120,7 @@ namespace QAHarness
                 sb.AppendLine();
                 sb.AppendLine("## AI decisions");
                 sb.AppendLine($"{ai.AiDecisions} by the AI, {ai.FallbackDecisions} by simple rules. {ai.Usage}.");
+                if (ai.LastError != null) sb.AppendLine($"\nLast AI error: {ai.LastError}");
                 sb.AppendLine();
                 sb.AppendLine("| Time | Chosen by | Target | Action | Reason |");
                 sb.AppendLine("|---|---|---|---|---|");

@@ -11,6 +11,7 @@ namespace QAHarness
         float lastReportTime = -999f;
         float lastRealTime;
         int lastBugCount;
+        int ignoreFrames;
 
         public string Name => "FrameHitchDetector";
 
@@ -23,9 +24,16 @@ namespace QAHarness
             lastRealTime = Time.realtimeSinceStartup;
 
             // Saving a report and screenshot is slow. Don't blame the game for it.
-            bool justReported = ctx.Bugs.Count != lastBugCount;
-            lastBugCount = ctx.Bugs.Count;
-            if (justReported) return;
+            if (ctx.Bugs.Count != lastBugCount)
+            {
+                lastBugCount = ctx.Bugs.Count;
+                ignoreFrames = 15;   // the screenshot is saved over the next few frames
+            }
+            if (ignoreFrames > 0)
+            {
+                ignoreFrames--;
+                return;
+            }
 
             if (ctx.SessionTime < IgnoreFirstSeconds || dt < HitchSeconds) return;
             if (ctx.SessionTime - lastReportTime < CooldownSeconds) return;

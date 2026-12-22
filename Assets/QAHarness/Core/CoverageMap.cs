@@ -18,9 +18,10 @@ namespace QAHarness
 
         const float CellSize = 5f;
         const float VisitRadius = 3f;
-        const int MaxSpots = 400;
+        const int MaxSpots = 3000;
 
         public readonly List<Spot> Spots = new List<Spot>();
+        public bool HitLimit => Spots.Count >= MaxSpots;   // if true, the percentage is not reliable
 
         public CoverageMap(Vector3 start)
         {

@@ -116,6 +116,13 @@ namespace QAHarness
                 if (adapter.IsPlayerDead) { ctx.RequestStop("Player died"); break; }
                 if (adapter.IsGameOver) { ctx.RequestStop("Game ended"); break; }
 
+                if (ctx.Agent is AiAgent ai && ai.FatalError != null)
+                {
+                    Debug.LogError($"[QAHarness] AI session stopped: {ai.FatalError}.");
+                    ctx.RequestStop(ai.FatalError);
+                    break;
+                }
+
                 Cursor.lockState = CursorLockMode.Locked; // the game ignores input when the cursor is free
 
                 var p = adapter.Player;

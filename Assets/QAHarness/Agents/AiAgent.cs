@@ -52,6 +52,8 @@ namespace QAHarness
 
         public readonly List<string> Log = new List<string>();
         public int AiDecisions { get; private set; }
+        public string LastError { get; private set; }
+        public string FatalError { get; private set; }   // the AI can't work at all, so stop the session
         public int FallbackDecisions { get; private set; }
         public string Usage => $"{client.Requests} requests, {client.InputTokens} input and {client.OutputTokens} output tokens";
 
@@ -105,7 +107,13 @@ namespace QAHarness
                 }
 
                 errorsInARow++;
+                LastError = error;
                 Debug.LogWarning($"[QAHarness] AI request problem: {error}");
+                if (error.Contains("insufficient_quota") || error.Contains("credit_balance"))
+                    FatalError = "OpenAI account has no API credit";
+                else if (error.StartsWith("HTTP 401"))
+                    FatalError = "OpenAI rejected the API key";
+                if (FatalError != null) return idle;
                 if (errorsInARow >= MaxErrorsInARow)
                 {
                     aiDisabled = true;
