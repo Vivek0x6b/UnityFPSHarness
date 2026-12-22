@@ -29,7 +29,7 @@ namespace QAHarness.EditorTools
             EditorUtility.RevealInFinder(dir);
         }
 
-        static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds)
+        public static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds, bool plantBugs = false)
         {
             if (EditorApplication.isPlaying)
             {
@@ -38,6 +38,7 @@ namespace QAHarness.EditorTools
             }
             SessionState.SetBool(QAHarnessBootstrap.RunKey, true);
             SessionState.SetInt(QAHarnessBootstrap.AgentKey, (int)kind);
+            SessionState.SetBool(QAHarnessBootstrap.PlantKey, plantBugs);
             SessionState.SetInt(QAHarnessBootstrap.SeedKey, seed);
             SessionState.SetFloat(QAHarnessBootstrap.DurationKey, seconds);
             EditorApplication.ExecuteMenuItem("Window/General/Game"); // focus the Game view so it receives input

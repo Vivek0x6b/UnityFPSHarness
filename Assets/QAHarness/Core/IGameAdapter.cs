@@ -22,6 +22,7 @@ namespace QAHarness
         bool IsGameOver { get; }
         void SetGodMode(bool on);    // lets the bot explore the whole level without dying
         void Teleport(Vector3 position);
+        void BreakHealth(bool on);   // planted bug: put health above its maximum, then restore it
 
         // Closest enemy, preferring one the player can see. Return false if the game has none.
         bool TryGetEnemy(Vector3 eye, out Vector3 position, out bool visible);

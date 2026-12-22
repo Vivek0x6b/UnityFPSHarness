@@ -71,6 +71,7 @@ namespace QAHarness
             return new AgentAction
             {
                 Move = facing ? new Vector2(0f, 1f) : Vector2.zero,
+                Sprint = facing && Vector3.Distance(obs.Position, obs.PathStep) > 6f,
                 Look = AgentMath.LookToward(obs, yaw, 0f, deltaTime)
             };
         }
@@ -103,6 +104,7 @@ namespace QAHarness
 
             action.Jump = false;
             action.Sprint = false;
+            if (WorldSensor.IsSafe(obs.Position, AgentMath.WorldDirection(obs, action.Move), 2f)) return;
             foreach (var option in new[] { new Vector2(-action.Move.x, action.Move.y), -action.Move })
             {
                 if (!WorldSensor.IsSafe(obs.Position, AgentMath.WorldDirection(obs, option), 2f)) continue;

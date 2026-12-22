@@ -13,20 +13,24 @@ namespace QAHarness
         const int MaxRequests = 30;
         const int MaxErrorsInARow = 3;
         const float TravelTimeout = 20f;
-        const float ActionSeconds = 4f;
+        const float ActionSeconds = 2.5f;
         const float AttackAllowedAfter = 120f;   // killing every enemy ends the game, so test first
 
         static readonly string[] Actions = { "look_around", "jump_repeatedly", "push_into_wall", "shoot_around", "attack_enemy" };
 
         const string SystemPrompt =
-            "You are a game QA tester controlling a player in a first-person shooter. Your goal is to find bugs and cover the whole level, not to win. " +
-            "Each turn, choose ONE target id from the list and ONE action to do when you arrive. " +
-            "Prefer unvisited places, vary your actions, and try things a normal player would not do. " +
-            "Actions: look_around, jump_repeatedly, push_into_wall (check for gaps and stuck spots), shoot_around, " +
-            "attack_enemy (only when listed as allowed, and only for a target of type enemy). " +
-            "Reply with only a JSON object: {\"target\":\"S1\",\"action\":\"look_around\",\"reason\":\"one short sentence\"}";
+            "You are an experienced game QA tester controlling a player in a first-person shooter. Your goal is to find bugs and cover the whole level, not to win. " +
+            "Plan your next 3 tests. For each one choose a target id from the list and an action to do on arrival. " +
+            "Actions: look_around; jump_repeatedly (good at drops, low ceilings and steps); push_into_wall (good at corners, dead ends and narrow passages, finds gaps and stuck spots); " +
+            "shoot_around; attack_enemy (only if allowed, only for type enemy). " +
+            "Match the action to the shape of the place. Spread out: prefer areas with low coverage over staying nearby, but group targets that are close to each other. " +
+            "Corners, dead ends, narrow passages and places next to a drop are more likely to have bugs than open floor. " +
+            "If a recent test led to a bug report, test something near it in a different way once, then move on. " +
+            "Each reason must name what is special about that place and what could go wrong there. " +
+            "Reply with only a JSON object: {\"plan\":[{\"target\":\"S1\",\"action\":\"push_into_wall\",\"reason\":\"one short sentence\"}]}";
 
         [Serializable] class Decision { public string target; public string action; public string reason; }
+        [Serializable] class Plan { public Decision[] plan; }
         class Target { public string Id; public string Type; public Vector3 Position; public CoverageMap.Spot Spot; }
 
         enum Phase { Thinking, Travelling, Acting }
@@ -36,6 +40,9 @@ namespace QAHarness
         readonly OpenAiClient client = new OpenAiClient();
         readonly HunterAgent body = new HunterAgent();
         readonly List<Target> offered = new List<Target>();
+        readonly Queue<(Target target, Decision decision)> planned = new Queue<(Target, Decision)>();
+        readonly bool useAi;
+        int reportsAtStart;
         readonly List<string> history = new List<string>();
 
         System.Random rng;
@@ -57,10 +64,12 @@ namespace QAHarness
         public int FallbackDecisions { get; private set; }
         public string Usage => $"{client.Requests} requests, {client.InputTokens} input and {client.OutputTokens} output tokens";
 
-        public string Name => $"AiAgent ({client.Model})";
+        public string Name => useAi ? $"AiAgent ({client.Model})" : "RulesAgent";
 
-        public AiAgent(IGameAdapter adapter, CoverageMap map)
+        public AiAgent(IGameAdapter adapter, CoverageMap map, bool useAi)
         {
+            this.useAi = useAi;
+            aiDisabled = !useAi;   // same body and targets without the AI, for a fair comparison
             this.adapter = adapter;
             this.map = map;
         }
@@ -123,6 +132,16 @@ namespace QAHarness
                 return idle;
             }
 
+            // Carry on with the current plan, skipping places visited on the way.
+            while (planned.Count > 0)
+            {
+                var next = planned.Dequeue();
+                if (next.target.Spot != null && next.target.Spot.Visited) continue;
+                AiDecisions++;
+                Begin(next.target, next.decision.action, next.decision.reason, "AI", obs);
+                return idle;
+            }
+
             BuildTargets(obs);
             if (offered.Count == 0) return body.Decide(obs, deltaTime);
 
@@ -139,9 +158,29 @@ namespace QAHarness
 
             var open = map.Spots.Where(s => !s.Visited && !s.GaveUp)
                 .OrderBy(s => Vector3.Distance(s.Position, obs.Position)).ToList();
-            var picks = open.Take(6).Concat(open.Skip(6).Reverse().Take(4));
+            var picks = open.Take(5).ToList();
+
+            // Plus two places from each of the least covered areas, so the AI can spread out.
+            foreach (var area in map.Spots.GroupBy(s => Area(s.Position)).OrderBy(g => g.Count(s => s.Visited) / (float)g.Count()).Take(5))
+                picks.AddRange(area.Where(s => !s.Visited && !s.GaveUp && !picks.Contains(s)).OrderBy(_ => rng.Next()).Take(2));
+
             foreach (var s in picks)
-                offered.Add(new Target { Id = s.Id, Type = "unvisited place", Position = s.Position, Spot = s });
+                offered.Add(new Target { Id = s.Id, Type = WorldSensor.Describe(s.Position), Position = s.Position, Spot = s });
+        }
+
+        static string Area(Vector3 p) => $"{Mathf.FloorToInt(p.x / 20f)},{Mathf.FloorToInt(p.z / 20f)}";
+
+        string AreaCoverage(Vector3 p)
+        {
+            string area = Area(p);
+            int total = 0, visited = 0;
+            foreach (var s in map.Spots)
+            {
+                if (Area(s.Position) != area) continue;
+                total++;
+                if (s.Visited) visited++;
+            }
+            return total == 0 ? "" : $", area {area} is {100 * visited / total}% covered";
         }
 
         string Describe(Observation obs)
@@ -155,7 +194,7 @@ namespace QAHarness
                 Vector3 d = t.Position - obs.Position;
                 float angle = Mathf.DeltaAngle(obs.Yaw, AgentMath.YawTo(obs.Position, t.Position));
                 string side = Mathf.Abs(angle) < 45f ? "ahead" : Mathf.Abs(angle) > 135f ? "behind" : angle > 0f ? "right" : "left";
-                sb.AppendLine($"- {t.Id}: {t.Type}, {d.magnitude:0}m {side}, height difference {d.y:0.0}m");
+                sb.AppendLine($"- {t.Id}: {t.Type}, {d.magnitude:0}m {side}, height difference {d.y:0.0}m{AreaCoverage(t.Position)}");
             }
             sb.AppendLine("Your recent tests:");
             if (history.Count == 0) sb.AppendLine("- none yet");
@@ -166,21 +205,26 @@ namespace QAHarness
         bool TryUse(string content, Observation obs, out string error)
         {
             error = null;
-            Decision d;
-            try { d = JsonUtility.FromJson<Decision>(content); }
+            Plan reply;
+            try { reply = JsonUtility.FromJson<Plan>(content); }
             catch { error = "Reply was not valid JSON"; return false; }
+            if (reply == null || reply.plan == null) { error = "Reply had no plan"; return false; }
 
-            var picked = d == null ? null : offered.FirstOrDefault(t => t.Id == d.target);
-            if (picked == null) { error = $"AI picked an unknown target '{d?.target}'"; return false; }
-            if (!Actions.Contains(d.action)) { error = $"AI picked an unknown action '{d.action}'"; return false; }
-            if (d.action == "attack_enemy" && (obs.Time < AttackAllowedAfter || picked.Type != "enemy"))
+            foreach (var d in reply.plan.Take(3))
             {
-                error = "AI tried to attack when it was not allowed";
-                return false;
+                var picked = offered.FirstOrDefault(t => t.Id == d.target);
+                if (picked == null) { error = $"AI picked an unknown target '{d.target}'"; continue; }
+                if (!Actions.Contains(d.action)) { error = $"AI picked an unknown action '{d.action}'"; continue; }
+                if (d.action == "attack_enemy" && (obs.Time < AttackAllowedAfter || picked.Type != "enemy"))
+                {
+                    error = "AI tried to attack when it was not allowed";
+                    continue;
+                }
+                planned.Enqueue((picked, d));
             }
 
-            AiDecisions++;
-            Begin(picked, d.action, d.reason, "AI", obs);
+            if (planned.Count == 0) { error = error ?? "The plan was empty"; return false; }
+            error = null;
             return true;
         }
 
@@ -198,6 +242,7 @@ namespace QAHarness
             action = chosenAction;
             nextPathTime = 0f;
             hasStep = false;
+            reportsAtStart = obs.ReportCount;
             reason = (reason ?? "").Replace("\n", " ").Replace("|", "/");
             Log.Add($"{obs.Time:0}s | {source} | {picked.Id} | {chosenAction} | {reason}");
             Debug.Log($"[QAHarness] {source}: go to {picked.Id}, {chosenAction}. Why: {reason}");
@@ -206,6 +251,8 @@ namespace QAHarness
 
         void Finish(string result, Observation obs)
         {
+            int reports = obs.ReportCount - reportsAtStart;
+            if (reports > 0) result += $", led to {reports} bug report(s)";
             history.Add($"{target.Id} ({target.Type}), {action}: {result}");
             Enter(Phase.Thinking, obs);
         }

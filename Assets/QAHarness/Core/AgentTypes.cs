@@ -27,6 +27,7 @@ namespace QAHarness
         public float Health;
         public float MaxHealth;
         public float Time;
+        public int ReportCount;         // bug reports so far
 
         public float YawPerPixel;       // degrees per mouse pixel, measured by the self-test
         public float PitchPerPixel;     // negative if the game inverts vertical look

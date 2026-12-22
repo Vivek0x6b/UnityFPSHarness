@@ -19,6 +19,7 @@ namespace QAHarness
         public IAgent Agent;
         public int Seed;
         public CoverageMap Coverage;
+        public PlantedBugs Planted;   // null in normal sessions
         public float SessionTime;
         public Vector3 SpawnPosition;
         public AgentAction CurrentAction;

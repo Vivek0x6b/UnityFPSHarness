@@ -31,7 +31,9 @@ namespace QAHarness
         public void Tick(HarnessContext ctx)
         {
             var player = ctx.Adapter.Player;
-            if (Vector3.Distance(player.position, anchor) > MinDistance)
+            // Ignore height, because jumping on the spot is still being stuck.
+            Vector3 moved = player.position - anchor;
+            if (new Vector2(moved.x, moved.z).magnitude > MinDistance || Mathf.Abs(moved.y) > 4f)
             {
                 ResetWindow(ctx);
                 return;

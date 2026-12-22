@@ -5,13 +5,14 @@ using UnityEngine;
 
 namespace QAHarness
 {
-    public enum AgentKind { Monkey, Hunter, AI }
+    public enum AgentKind { Monkey, Hunter, AI, Rules }
 
     // Runs one autonomous test session: agent plays, detectors watch, reports get written.
     public class QAHarnessRunner : MonoBehaviour
     {
         public int Seed = 1234;
         public AgentKind Kind = AgentKind.Monkey;
+        public bool PlantBugs = false;
         public float SessionSeconds = 120f;
         public bool GodMode = true;
         public bool StopPlayModeWhenDone = true;
@@ -89,6 +90,7 @@ namespace QAHarness
                 SpawnPosition = adapter.Player.position
             };
             ctx.Agent.Reset(Seed);
+            if (PlantBugs) ctx.Planted = new PlantedBugs(adapter, coverage, ctx.SpawnPosition);
 
             writer = new ReportWriter(adapter.GameName, ctx.Agent.Name, Seed);
             ctx.OnReport = writer.WriteBug;
@@ -134,6 +136,7 @@ namespace QAHarness
                     Health = adapter.CurrentHealth,
                     MaxHealth = adapter.MaxHealth,
                     Time = ctx.SessionTime,
+                    ReportCount = ctx.Bugs.Count,
                     YawPerPixel = yawPerPixel,
                     PitchPerPixel = pitchPerPixel
                 };
@@ -152,6 +155,7 @@ namespace QAHarness
                 ctx.RecordAction(action);
                 input.Apply(action);
 
+                ctx.Planted?.Tick(ctx);
                 foreach (var d in detectors) d.Tick(ctx);
 
                 distance += Vector3.Distance(lastPos, p.position);
@@ -174,7 +178,8 @@ namespace QAHarness
         {
             switch (Kind)
             {
-                case AgentKind.AI: return new AiAgent(adapter, coverage);
+                case AgentKind.AI: return new AiAgent(adapter, coverage, true);
+                case AgentKind.Rules: return new AiAgent(adapter, coverage, false);
                 case AgentKind.Hunter: return new HunterAgent();
                 default: return new RandomAgent();
             }
@@ -320,10 +325,19 @@ namespace QAHarness
 
             foreach (var d in detectors) d.End(ctx);
             (ctx.Agent as System.IDisposable)?.Dispose();
+            ctx.Planted?.Score(ctx);
+            ctx.Planted?.Dispose();
             writer.WriteSummary(ctx, distance);
             Debug.Log($"[QAHarness] Session finished: {ctx.StopReason}. Covered {ctx.Coverage.Percent:0}% of the level. {ctx.Bugs.Count} issue(s) found. Reports: {writer.SessionDir}");
 
 #if UNITY_EDITOR
+            if (ctx.StopReason != "Stopped manually")
+                UnityEditor.SessionState.SetBool(QAHarnessBootstrap.CompletedKey, true);
+            if (ctx.Planted != null)
+                UnityEditor.SessionState.SetString(QAHarnessBootstrap.BenchRowsKey,
+                    UnityEditor.SessionState.GetString(QAHarnessBootstrap.BenchRowsKey, "") +
+                    $"| {ctx.Agent.Name} | {ctx.SessionTime:0}s | {ctx.Coverage.Percent:0}% | {ctx.Planted.Reached}/{ctx.Planted.Total} | " +
+                    $"{ctx.Planted.Caught}/{ctx.Planted.Reached} | {ctx.Planted.OtherReports} | {ctx.StopReason} |\n");
             if (StopPlayModeWhenDone) UnityEditor.EditorApplication.isPlaying = false;
 #endif
         }

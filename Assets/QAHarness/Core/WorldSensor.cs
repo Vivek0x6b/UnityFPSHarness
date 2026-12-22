@@ -24,6 +24,31 @@ namespace QAHarness
             return true;
         }
 
+        // Describes the shape of a place in words, so an AI has something to reason about.
+        public static string Describe(Vector3 position)
+        {
+            Vector3 eye = position + Vector3.up;
+            var sides = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+            var wall = new bool[4];
+            int walls = 0, drops = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                wall[i] = Physics.Raycast(eye, sides[i], 2.5f, Layers, QueryTriggerInteraction.Ignore);
+                if (wall[i]) walls++;
+                else if (!HasGround(position + sides[i] * 2.5f, 4f)) drops++;
+            }
+            bool lowCeiling = Physics.Raycast(eye, Vector3.up, 2.5f, Layers, QueryTriggerInteraction.Ignore);
+
+            string text;
+            if (walls >= 3) text = "dead end";
+            else if (walls == 2) text = wall[0] == wall[2] ? "narrow passage" : "corner";
+            else if (walls == 1) text = "beside a wall";
+            else text = "open floor";
+            if (drops > 0) text += ", next to a drop";
+            if (lowCeiling) text += ", low ceiling";
+            return text;
+        }
+
         public static bool TryGetPathStep(Vector3 from, Vector3 to, out Vector3 step)
         {
             step = to;

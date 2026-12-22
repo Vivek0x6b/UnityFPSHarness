@@ -115,6 +115,18 @@ namespace QAHarness
                 sb.AppendLine("No issues detected in this session.");
             }
 
+            if (ctx.Planted != null)
+            {
+                sb.AppendLine();
+                sb.AppendLine("## Planted bugs");
+                sb.AppendLine("The game was broken on purpose in this session to test the harness.");
+                sb.AppendLine();
+                sb.AppendLine("| Bug | Reached | Caught |");
+                sb.AppendLine("|---|---|---|");
+                foreach (var row in ctx.Planted.TableRows()) sb.AppendLine(row);
+                sb.AppendLine($"\nOther reports to check by hand: {ctx.Planted.OtherReports}");
+            }
+
             if (ctx.Agent is AiAgent ai)
             {
                 sb.AppendLine();

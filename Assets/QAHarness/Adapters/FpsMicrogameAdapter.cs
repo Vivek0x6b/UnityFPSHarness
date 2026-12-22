@@ -14,6 +14,7 @@ namespace QAHarness.Adapters
         Actor playerActor;
         GameFlowManager flow;
         ActorsManager actors;
+        float realMaxHealth = -1f;
 
         public string GameName => "Unity FPS Microgame";
 
@@ -38,6 +39,21 @@ namespace QAHarness.Adapters
         public void SetGodMode(bool on)
         {
             if (health != null) health.Invincible = on;
+        }
+
+        public void BreakHealth(bool on)
+        {
+            if (health == null) return;
+            if (on && realMaxHealth < 0f)
+            {
+                realMaxHealth = health.MaxHealth;
+                health.MaxHealth = health.CurrentHealth * 0.5f;   // current health is now above max
+            }
+            else if (!on && realMaxHealth >= 0f)
+            {
+                health.MaxHealth = realMaxHealth;
+                realMaxHealth = -1f;
+            }
         }
 
         public void Teleport(Vector3 position)
