@@ -9,6 +9,7 @@ namespace QAHarness
     public class QAHarnessRunner : MonoBehaviour
     {
         public int Seed = 1234;
+        public bool UseHunter = false;
         public float SessionSeconds = 120f;
         public bool GodMode = true;
         public bool StopPlayModeWhenDone = true;
@@ -28,6 +29,11 @@ namespace QAHarness
         string status = "Starting";
         float nextStatusLog = 10f;
         bool sawForwardKey;
+        float yawPerPixel;
+        float pitchPerPixel;
+        float nextPathTime;
+        bool hasPathStep;
+        Vector3 pathStep;
 
         IEnumerator Start()
         {
@@ -65,7 +71,7 @@ namespace QAHarness
             ctx = new HarnessContext
             {
                 Adapter = adapter,
-                Agent = new RandomAgent(),
+                Agent = UseHunter ? (IAgent)new HunterAgent() : new RandomAgent(),
                 Seed = Seed,
                 SpawnPosition = adapter.Player.position
             };
@@ -107,8 +113,19 @@ namespace QAHarness
                     CameraPitch = GetCameraPitch(),
                     Health = adapter.CurrentHealth,
                     MaxHealth = adapter.MaxHealth,
-                    Time = ctx.SessionTime
+                    Time = ctx.SessionTime,
+                    YawPerPixel = yawPerPixel,
+                    PitchPerPixel = pitchPerPixel
                 };
+                obs.EyePosition = Camera.main != null ? Camera.main.transform.position : p.position + Vector3.up * 1.6f;
+                obs.HasEnemy = adapter.TryGetEnemy(obs.EyePosition, out obs.EnemyPosition, out obs.EnemyVisible);
+                if (UseHunter && obs.HasEnemy && ctx.SessionTime >= nextPathTime)
+                {
+                    nextPathTime = ctx.SessionTime + 0.25f;
+                    hasPathStep = WorldSensor.TryGetPathStep(p.position, obs.EnemyPosition, out pathStep);
+                }
+                obs.HasPathStep = hasPathStep;
+                obs.PathStep = pathStep;
 
                 var action = ctx.Agent.Decide(obs, Time.deltaTime);
                 ctx.CurrentAction = action;
@@ -164,9 +181,23 @@ namespace QAHarness
                 walked = Mathf.Max(walked, delta.magnitude);
             }
 
+            // Turn a little and measure it, so agents can aim at any mouse sensitivity.
+            const int lookFrames = 15;
+            const float lookPixels = 2f;
             float yaw = p.eulerAngles.y;
-            yield return Hold(new AgentAction { Look = new Vector2(4f, 0f) }, 0.5f);
-            float turnedBy = Mathf.Abs(Mathf.DeltaAngle(yaw, p.eulerAngles.y));
+            yield return HoldFrames(new AgentAction { Look = new Vector2(lookPixels, 0f) }, lookFrames);
+            float turnedBy = Mathf.DeltaAngle(yaw, p.eulerAngles.y);
+            yawPerPixel = turnedBy / (lookFrames * lookPixels);
+
+            // Try both ways, because the camera may already be at its up or down limit.
+            float pitch = GetCameraPitch();
+            yield return HoldFrames(new AgentAction { Look = new Vector2(0f, lookPixels) }, lookFrames);
+            float up = GetCameraPitch() - pitch;
+            pitch = GetCameraPitch();
+            yield return HoldFrames(new AgentAction { Look = new Vector2(0f, -lookPixels) }, lookFrames);
+            float down = GetCameraPitch() - pitch;
+            float pitchChange = Mathf.Abs(up) > Mathf.Abs(down) ? up : -down;
+            pitchPerPixel = pitchChange / (lookFrames * lookPixels);
 
             float groundY = p.position.y;
             float peak = 0f;
@@ -179,8 +210,8 @@ namespace QAHarness
                 yield return null;
             }
 
-            bool ok = walked > 0.3f && turnedBy > 1f;
-            string result = $"walk {walked:0.00} m, turn {turnedBy:0.0} deg, jump {peak:0.00} m, " +
+            bool ok = walked > 0.3f && Mathf.Abs(turnedBy) > 0.5f;
+            string result = $"walk {walked:0.00} m, turn {turnedBy:0.0} deg, look {pitchChange:0.0} deg, jump {peak:0.00} m, " +
                             $"key received {sawForwardKey}, cursor {Cursor.lockState}, focused {Application.isFocused}, " +
                             $"time scale {Time.timeScale}";
             if (ok) Debug.Log($"[QAHarness] SELF-TEST PASSED: {result}");
@@ -201,10 +232,23 @@ namespace QAHarness
             yield return null;
         }
 
+        IEnumerator HoldFrames(AgentAction action, int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                input.Apply(action);
+                yield return null;
+            }
+            input.Release();
+            yield return null;
+            yield return null;
+        }
+
         void OnGUI()
         {
             if (finished) return;
-            GUI.Box(new Rect(10, Screen.height - 70, 620, 60), "QA Harness: " + status);
+            GUI.Box(new Rect(10, Screen.height - 70, 620, 60), "QA Harness " + (UseHunter ? "(Hunter): " : "(Monkey): ") + status);
         }
 
         static float GetCameraPitch()

@@ -8,8 +8,11 @@ namespace QAHarness.Adapters
     public class FpsMicrogameAdapter : MonoBehaviour, IGameAdapter
     {
         PlayerCharacterController player;
+        CharacterController body;
         Health health;
+        Actor playerActor;
         GameFlowManager flow;
+        ActorsManager actors;
 
         public string GameName => "Unity FPS Microgame";
 
@@ -17,8 +20,11 @@ namespace QAHarness.Adapters
         {
             player = FindAnyObjectByType<PlayerCharacterController>();
             if (player == null) return false;
+            body = player.GetComponent<CharacterController>();
             health = player.GetComponent<Health>();
+            playerActor = player.GetComponent<Actor>();
             flow = FindAnyObjectByType<GameFlowManager>();
+            actors = FindAnyObjectByType<ActorsManager>();
             return health != null;
         }
 
@@ -31,6 +37,47 @@ namespace QAHarness.Adapters
         public void SetGodMode(bool on)
         {
             if (health != null) health.Invincible = on;
+        }
+
+        public void Teleport(Vector3 position)
+        {
+            // A CharacterController must be off while its position is changed.
+            if (body != null) body.enabled = false;
+            player.transform.position = position;
+            if (body != null) body.enabled = true;
+            player.CharacterVelocity = Vector3.zero;
+        }
+
+        public bool TryGetEnemy(Vector3 eye, out Vector3 position, out bool visible)
+        {
+            position = Vector3.zero;
+            visible = false;
+            if (actors == null || actors.Actors == null || playerActor == null) return false;
+
+            bool found = false;
+            float best = float.MaxValue;
+            foreach (var actor in actors.Actors)
+            {
+                if (actor == null || actor.Affiliation == playerActor.Affiliation) continue;
+                Vector3 target = actor.AimPoint != null ? actor.AimPoint.position : actor.transform.position;
+                float distance = Vector3.Distance(eye, target);
+                bool canSee = CanSee(eye, target, actor);
+
+                bool better = !found || (canSee && !visible) || (canSee == visible && distance < best);
+                if (!better) continue;
+                found = true;
+                best = distance;
+                visible = canSee;
+                position = target;
+            }
+            return found;
+        }
+
+        static bool CanSee(Vector3 eye, Vector3 target, Actor actor)
+        {
+            if (!Physics.Linecast(eye, target, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return true;
+            return hit.collider.GetComponentInParent<Actor>() == actor;
         }
     }
 }

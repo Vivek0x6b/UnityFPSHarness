@@ -52,7 +52,7 @@ namespace QAHarness
             sb.AppendLine();
             sb.AppendLine("## Steps to reproduce");
             sb.AppendLine($"1. Open the project and load scene **{UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}**.");
-            sb.AppendLine($"2. Run **QA Harness > Run Monkey Session** with seed **{seed}**.");
+            sb.AppendLine($"2. Run the **{agent}** session from the **QA Harness** menu with seed **{seed}**.");
             sb.AppendLine($"3. Wait about {b.Time:0} s. If it does not repeat, move the player to {Fmt(b.Position)} and use the inputs below.");
             sb.AppendLine("4. Observe the result below.");
             sb.AppendLine();
@@ -98,7 +98,7 @@ namespace QAHarness
             sb.AppendLine($"| Issues found | {ctx.Bugs.Count} |");
             sb.AppendLine();
             sb.AppendLine("## Issues by severity");
-            foreach (var sev in new[] { "Critical", "Major", "Minor" })
+            foreach (var sev in new[] { "Critical", "Major", "Minor", "Needs review" })
                 sb.AppendLine($"- {sev}: {ctx.Bugs.Count(b => b.Severity == sev)}");
             sb.AppendLine();
             if (ctx.Bugs.Count > 0)

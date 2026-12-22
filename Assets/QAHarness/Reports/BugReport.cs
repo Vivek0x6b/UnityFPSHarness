@@ -6,7 +6,7 @@ namespace QAHarness
     {
         public string Id;
         public string Title;
-        public string Severity;      // Critical, Major, Minor
+        public string Severity;      // Critical, Major, Minor, Needs review
         public string Category;
         public string Detector;
         public string Expected;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace QAHarness
 {
-    // What an agent wants to do this frame. Any agent (random bot, scripted path, AI) returns this.
+    // What an agent wants to do this frame. Every agent returns this.
     public struct AgentAction
     {
         public Vector2 Move;   // x = strafe, y = forward/back, each -1..1
@@ -21,11 +21,23 @@ namespace QAHarness
     public struct Observation
     {
         public Vector3 Position;
+        public Vector3 EyePosition;
         public Vector3 Forward;
-        public float CameraPitch;  // degrees, 0 = level, negative = looking down
+        public float CameraPitch;       // degrees, 0 = level, negative = looking down
         public float Health;
         public float MaxHealth;
         public float Time;
+
+        public float YawPerPixel;       // degrees per mouse pixel, measured by the self-test
+        public float PitchPerPixel;     // negative if the game inverts vertical look
+
+        public bool HasEnemy;
+        public bool EnemyVisible;
+        public Vector3 EnemyPosition;
+        public bool HasPathStep;        // next point on a walkable route to the enemy
+        public Vector3 PathStep;
+
+        public float Yaw => Mathf.Atan2(Forward.x, Forward.z) * Mathf.Rad2Deg;
     }
 
     // Plug in any "player brain" by implementing this.
