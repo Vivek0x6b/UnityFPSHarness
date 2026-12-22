@@ -38,6 +38,7 @@ namespace QAHarness
         readonly bool tour;      // detector check: take the player to every bug, one after another
         int tourIndex;
         float nextTourTime = TourStart;
+        float armedAt;           // wait a moment after moving the player, so detectors know the new place
 
         public int Total => bugs.Count;
         public int Reached => bugs.Count(b => b.Reached);
@@ -84,6 +85,7 @@ namespace QAHarness
             {
                 if (tourIndex >= bugs.Count) { ctx.RequestStop("Detector check done"); return; }
                 nextTourTime = ctx.SessionTime + TourStep;
+                armedAt = ctx.SessionTime + 0.1f;
                 adapter.Teleport(bugs[tourIndex++].Position + Vector3.up * 0.1f);
             }
 
@@ -92,7 +94,7 @@ namespace QAHarness
             {
                 if (!b.Reached)
                 {
-                    if (tour && bugs.IndexOf(b) != tourIndex - 1) continue;   // one at a time, so results are clear
+                    if (tour && (ctx.SessionTime < armedAt || bugs.IndexOf(b) != tourIndex - 1)) continue;   // one at a time, so results are clear
                     Vector3 d = b.Position - p;
                     if (Mathf.Abs(d.y) < 3f && new Vector2(d.x, d.z).magnitude < TriggerRadius)
                     {
