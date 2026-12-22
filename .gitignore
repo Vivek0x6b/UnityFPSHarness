@@ -1,0 +1,15 @@
+# Only the harness and its tests are tracked.
+# The game itself is Unity's FPS Microgame and can't be shared here.
+/*
+!/.gitignore
+!/README.md
+!/Assets/
+/Assets/*
+!/Assets/QAHarness/
+!/Assets/QAHarness.meta
+!/Assets/Tests/
+!/Assets/Tests.meta
+
+# Keys must never be committed
+.env
+*.key
