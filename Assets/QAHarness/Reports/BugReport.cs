@@ -1,0 +1,20 @@
+using UnityEngine;
+
+namespace QAHarness
+{
+    public class BugReport
+    {
+        public string Id;
+        public string Title;
+        public string Severity;      // Critical, Major, Minor
+        public string Category;
+        public string Detector;
+        public string Expected;
+        public string Actual;
+        public string ExtraDetails;
+        public float Time;
+        public Vector3 Position;
+        public string ScreenshotFile;
+        public string[] RecentActions;
+    }
+}

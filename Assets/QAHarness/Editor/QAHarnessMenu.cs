@@ -1,0 +1,39 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace QAHarness.EditorTools
+{
+    // Adds the "QA Harness" menu to the Unity menu bar. Runs on whatever scene is open.
+    public static class QAHarnessMenu
+    {
+        const float DefaultSeconds = 120f;
+
+        [MenuItem("QA Harness/Run Monkey Session (seed 1234)", priority = 1)]
+        static void RunFixedSeed() => Run(1234);
+
+        [MenuItem("QA Harness/Run Monkey Session (random seed)", priority = 2)]
+        static void RunRandomSeed() => Run(new System.Random().Next(1, 100000));
+
+        [MenuItem("QA Harness/Open Reports Folder", priority = 20)]
+        static void OpenReports()
+        {
+            string dir = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "QAReports");
+            Directory.CreateDirectory(dir);
+            EditorUtility.RevealInFinder(dir);
+        }
+
+        static void Run(int seed)
+        {
+            if (EditorApplication.isPlaying)
+            {
+                Debug.LogWarning("[QAHarness] Stop Play mode first, then run the session.");
+                return;
+            }
+            SessionState.SetBool(QAHarnessBootstrap.RunKey, true);
+            SessionState.SetInt(QAHarnessBootstrap.SeedKey, seed);
+            SessionState.SetFloat(QAHarnessBootstrap.DurationKey, DefaultSeconds);
+            EditorApplication.isPlaying = true;
+        }
+    }
+}

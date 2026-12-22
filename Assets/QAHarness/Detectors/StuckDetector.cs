@@ -1,0 +1,68 @@
+using UnityEngine;
+
+namespace QAHarness
+{
+    // Player pushes toward at least 3 of 4 world directions but barely moves.
+    // A normal corner only blocks about a quarter of directions, so it is not reported.
+    public class StuckDetector : IDetector
+    {
+        public float WindowSeconds = 6f;
+        public float MinDistance = 0.5f;
+        public float SecondsPerDirection = 0.5f;
+        public float CooldownSeconds = 20f;
+
+        readonly float[] pushed = new float[4];
+        Vector3 anchor;
+        float anchorTime;
+        float lastReportTime = -999f;
+
+        public string Name => "StuckDetector";
+
+        public void Begin(HarnessContext ctx) => ResetWindow(ctx);
+        public void End(HarnessContext ctx) { }
+
+        void ResetWindow(HarnessContext ctx)
+        {
+            anchor = ctx.Adapter.Player.position;
+            anchorTime = ctx.SessionTime;
+            System.Array.Clear(pushed, 0, pushed.Length);
+        }
+
+        public void Tick(HarnessContext ctx)
+        {
+            var player = ctx.Adapter.Player;
+            if (Vector3.Distance(player.position, anchor) > MinDistance)
+            {
+                ResetWindow(ctx);
+                return;
+            }
+
+            var move = ctx.CurrentAction.Move;
+            if (move.magnitude > 0.5f)
+            {
+                Vector3 dir = player.right * move.x + player.forward * move.y;
+                float angle = Mathf.Repeat(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 360f);
+                pushed[Mathf.Min(3, (int)(angle / 90f))] += Time.deltaTime;
+            }
+
+            int directions = 0;
+            foreach (float s in pushed) if (s >= SecondsPerDirection) directions++;
+
+            float elapsed = ctx.SessionTime - anchorTime;
+            if (elapsed < WindowSeconds || directions < 3) return;
+            if (ctx.SessionTime - lastReportTime < CooldownSeconds) return;
+
+            lastReportTime = ctx.SessionTime;
+            ctx.Report(new BugReport
+            {
+                Title = "Player appears stuck",
+                Severity = "Major",
+                Category = "Collision / Level geometry",
+                Detector = Name,
+                Expected = "Player can move away when pushing in different directions.",
+                Actual = $"Player pushed toward {directions} of 4 directions over {elapsed:0.0}s and stayed within {MinDistance}m."
+            });
+            ResetWindow(ctx);
+        }
+    }
+}

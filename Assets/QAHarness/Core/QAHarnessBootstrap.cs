@@ -1,0 +1,49 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace QAHarness
+{
+    // Starts a session when requested from the "QA Harness" menu.
+    // Finds every game adapter in the project automatically, so new games only need a new adapter file.
+    public static class QAHarnessBootstrap
+    {
+        public const string RunKey = "QAHarness.RunRequested";
+        public const string SeedKey = "QAHarness.Seed";
+        public const string DurationKey = "QAHarness.Duration";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AutoStart()
+        {
+#if UNITY_EDITOR
+            if (!UnityEditor.SessionState.GetBool(RunKey, false)) return;
+            UnityEditor.SessionState.SetBool(RunKey, false);
+            Launch(UnityEditor.SessionState.GetInt(SeedKey, 1234),
+                   UnityEditor.SessionState.GetFloat(DurationKey, 120f));
+#endif
+        }
+
+        public static QAHarnessRunner Launch(int seed, float seconds)
+        {
+            var go = new GameObject("QA Harness");
+
+            var adapterTypes = AppDomain.CurrentDomain.GetAssemblies()
+                .SelectMany(SafeTypes)
+                .Where(t => !t.IsAbstract
+                            && typeof(MonoBehaviour).IsAssignableFrom(t)
+                            && typeof(IGameAdapter).IsAssignableFrom(t));
+            foreach (var t in adapterTypes) go.AddComponent(t);
+
+            var runner = go.AddComponent<QAHarnessRunner>();
+            runner.Seed = seed;
+            runner.SessionSeconds = seconds;
+            return runner;
+        }
+
+        static Type[] SafeTypes(System.Reflection.Assembly a)
+        {
+            try { return a.GetTypes(); }
+            catch { return Type.EmptyTypes; }
+        }
+    }
+}
