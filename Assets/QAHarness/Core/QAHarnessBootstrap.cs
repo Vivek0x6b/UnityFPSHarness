@@ -17,6 +17,16 @@ namespace QAHarness
         public const string BenchRowsKey = "QAHarness.BenchRows";
         public const string DurationKey = "QAHarness.Duration";
 
+        // Unity freezes the game when its window is not in front. This has to be off before the first frame,
+        // or a benchmark left alone gets stuck at the start of the next run.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void KeepRunningInBackground()
+        {
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool(RunKey, false)) Application.runInBackground = true;
+#endif
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoStart()
         {
