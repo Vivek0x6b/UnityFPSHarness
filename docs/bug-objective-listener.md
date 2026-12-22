@@ -46,6 +46,8 @@ Recompiling during Play mode wipes the old object's list of objectives. When an 
 
 `EnemyController.OnDie` tells everyone about the kill before it removes the enemy. The exception stops it halfway, so `Destroy` never runs. `Health` has already marked the enemy as dead, so it can't die a second time.
 
-## Suggested fix
+## Fix
 
-Change `AddListener` to `RemoveListener` on line 83 of `ObjectiveHUDManager.cs`. I haven't tested the fix yet.
+Change `AddListener` to `RemoveListener` on line 83 of `ObjectiveHUDManager.cs`.
+
+I made this change in my own copy and repeated the steps above. The enemy died as it should.

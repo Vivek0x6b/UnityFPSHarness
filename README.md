@@ -67,7 +67,9 @@ In 7 of the 9 runs the harness reported an error I hadn't planted. I followed it
 
 Then I reproduced it by hand. If scripts recompile while the game is running, the next enemy you kill stays alive at 0 HP and more shots do nothing. It only happens in the editor, so someone playing a finished build shouldn't see it.
 
-The steps, the cause and the stack trace are in [docs/bug-objective-listener.md](docs/bug-objective-listener.md).
+I changed that one call to `RemoveListener` in my own copy and repeated the steps. The enemy died as it should.
+
+The steps, the cause, the stack trace and the fix are in [docs/bug-objective-listener.md](docs/bug-objective-listener.md).
 
 ## Do the detectors work?
 
