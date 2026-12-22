@@ -23,7 +23,7 @@ namespace QAHarness
             Vector3 pos = ctx.Adapter.Player.position;
             if (pos.y > ctx.SpawnPosition.y - MaxDropBelowSpawn)
             {
-                if (WorldSensor.HasGround(pos, 0.5f)) lastGrounded = pos;
+                if (WorldSensor.HasGround(pos, 1.5f)) lastGrounded = pos;
                 return;
             }
 

@@ -36,6 +36,9 @@ namespace QAHarness.Adapters
         public bool IsPlayerDead => player != null && player.IsDead;
         public bool IsGameOver => flow != null && flow.GameIsEnding;
 
+        public bool SprintIsToggle => false;
+        public bool NeedsReload => false;   // weapons refill by themselves
+
         public void SetGodMode(bool on)
         {
             if (health != null) health.Invincible = on;

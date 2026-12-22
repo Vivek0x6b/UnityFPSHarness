@@ -20,8 +20,10 @@ namespace QAHarness
         float MaxHealth { get; }
         bool IsPlayerDead { get; }
         bool IsGameOver { get; }
+        bool SprintIsToggle { get; } // true if one press switches sprint on or off, false if it is held
+        bool NeedsReload { get; }    // true if the player has to press R before shooting again
         void SetGodMode(bool on);    // lets the bot explore the whole level without dying
-        void Teleport(Vector3 position);
+        void Teleport(Vector3 floorPosition);
         void BreakHealth(bool on);   // planted bug: put health above its maximum, then restore it
 
         // Closest enemy, preferring one the player can see. Return false if the game has none.

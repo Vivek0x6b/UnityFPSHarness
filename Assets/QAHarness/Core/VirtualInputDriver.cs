@@ -18,14 +18,21 @@ namespace QAHarness
         // True if Unity accepted the virtual key press. Used by the input self-test.
         public bool ForwardKeyIsDown => keyboard != null && keyboard.wKey.isPressed;
 
+        // Some games hold Shift to sprint, others press it once to switch sprint on or off.
+        readonly bool sprintIsToggle;
+        bool sprinting;
+        bool sprintKeyDown;
+
         readonly bool oldRunInBackground;
         readonly InputSettings.BackgroundBehavior oldBackground;
 #if UNITY_EDITOR
         readonly InputSettings.EditorInputBehaviorInPlayMode oldEditorBehavior;
 #endif
 
-        public VirtualInputDriver()
+        public VirtualInputDriver(bool sprintIsToggle)
         {
+            this.sprintIsToggle = sprintIsToggle;
+
             // By default Unity drops input when the Game view is not focused. Turn that off during a session.
             oldRunInBackground = Application.runInBackground;
             Application.runInBackground = true;
@@ -54,7 +61,8 @@ namespace QAHarness
             if (a.Move.x > 0.3f) keys.Add(Key.D);
             if (a.Move.x < -0.3f) keys.Add(Key.A);
             if (a.Jump) keys.Add(Key.Space);
-            if (a.Sprint) keys.Add(Key.LeftShift);
+            if (a.Reload) keys.Add(Key.R);
+            if (WantsSprintKey(a.Sprint)) keys.Add(Key.LeftShift);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys.ToArray()));
 
             var mouseState = new MouseState { delta = a.Look };
@@ -62,8 +70,18 @@ namespace QAHarness
             InputSystem.QueueStateEvent(mouse, mouseState);
         }
 
+        bool WantsSprintKey(bool sprint)
+        {
+            if (!sprintIsToggle) return sprint;
+            if (sprintKeyDown) return sprintKeyDown = false;   // let go before the next press counts
+            if (sprint == sprinting) return false;
+            sprinting = sprint;
+            return sprintKeyDown = true;
+        }
+
         public void Release()
         {
+            sprintKeyDown = false;
             if (keyboard != null && keyboard.added) InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             if (mouse != null && mouse.added) InputSystem.QueueStateEvent(mouse, new MouseState());
         }

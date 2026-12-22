@@ -10,6 +10,7 @@ namespace QAHarness
         public bool Jump;
         public bool Fire;
         public bool Sprint;
+        public bool Reload;
 
         public string KeysText => $"move=({Move.x:0.0},{Move.y:0.0}) jump={Jump} fire={Fire} sprint={Sprint}";
 

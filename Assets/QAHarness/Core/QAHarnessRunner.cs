@@ -63,7 +63,7 @@ namespace QAHarness
             adapter.SetGodMode(GodMode);
             yield return new WaitForSeconds(1f); // let the level settle
 
-            input = new VirtualInputDriver();
+            input = new VirtualInputDriver(adapter.SprintIsToggle);
             bool inputWorks = false;
             yield return InputSelfTest(adapter, ok => inputWorks = ok);
             if (!inputWorks)
@@ -152,6 +152,11 @@ namespace QAHarness
                 obs.PathStep = pathStep;
 
                 var action = ctx.Agent.Decide(obs, Time.deltaTime);
+                if (adapter.NeedsReload)
+                {
+                    action.Fire = false;
+                    action.Reload = Mathf.Repeat(ctx.SessionTime, 0.5f) < 0.1f;
+                }
                 ctx.CurrentAction = action;
                 ctx.RecordAction(action);
                 input.Apply(action);
