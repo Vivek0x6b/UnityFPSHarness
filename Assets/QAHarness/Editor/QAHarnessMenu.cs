@@ -9,8 +9,11 @@ namespace QAHarness.EditorTools
     {
         const float DefaultSeconds = 120f;
 
+        [MenuItem("QA Harness/Run AI Session (uses OpenAI credit)", priority = 0)]
+        static void RunAi() => Run(1234, AgentKind.AI, 180f);
+
         [MenuItem("QA Harness/Run Hunter Session (seed 1234)", priority = 0)]
-        static void RunHunter() => Run(1234, true);
+        static void RunHunter() => Run(1234, AgentKind.Hunter);
 
         [MenuItem("QA Harness/Run Monkey Session (seed 1234)", priority = 1)]
         static void RunFixedSeed() => Run(1234);
@@ -26,7 +29,7 @@ namespace QAHarness.EditorTools
             EditorUtility.RevealInFinder(dir);
         }
 
-        static void Run(int seed, bool hunter = false)
+        static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds)
         {
             if (EditorApplication.isPlaying)
             {
@@ -34,9 +37,9 @@ namespace QAHarness.EditorTools
                 return;
             }
             SessionState.SetBool(QAHarnessBootstrap.RunKey, true);
-            SessionState.SetBool(QAHarnessBootstrap.HunterKey, hunter);
+            SessionState.SetInt(QAHarnessBootstrap.AgentKey, (int)kind);
             SessionState.SetInt(QAHarnessBootstrap.SeedKey, seed);
-            SessionState.SetFloat(QAHarnessBootstrap.DurationKey, DefaultSeconds);
+            SessionState.SetFloat(QAHarnessBootstrap.DurationKey, seconds);
             EditorApplication.ExecuteMenuItem("Window/General/Game"); // focus the Game view so it receives input
             EditorApplication.isPlaying = true;
         }

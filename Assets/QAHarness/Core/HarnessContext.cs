@@ -18,6 +18,7 @@ namespace QAHarness
         public IGameAdapter Adapter;
         public IAgent Agent;
         public int Seed;
+        public CoverageMap Coverage;
         public float SessionTime;
         public Vector3 SpawnPosition;
         public AgentAction CurrentAction;

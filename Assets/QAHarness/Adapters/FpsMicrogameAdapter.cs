@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Unity.FPS.Game;
 using Unity.FPS.Gameplay;
@@ -71,6 +72,21 @@ namespace QAHarness.Adapters
                 position = target;
             }
             return found;
+        }
+
+        public IEnumerable<Landmark> GetLandmarks()
+        {
+            var list = new List<Landmark>();
+            int n = 0;
+            if (actors != null && actors.Actors != null && playerActor != null)
+                foreach (var actor in actors.Actors)
+                    if (actor != null && actor.Affiliation != playerActor.Affiliation)
+                        list.Add(new Landmark { Name = "Enemy" + ++n, Type = "enemy", Position = actor.transform.position });
+
+            n = 0;
+            foreach (var pickup in FindObjectsByType<Pickup>(FindObjectsSortMode.None))
+                list.Add(new Landmark { Name = "Pickup" + ++n, Type = pickup is HealthPickup ? "health pickup" : "pickup", Position = pickup.transform.position });
+            return list;
         }
 
         static bool CanSee(Vector3 eye, Vector3 target, Actor actor)

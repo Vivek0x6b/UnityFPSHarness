@@ -94,6 +94,7 @@ namespace QAHarness
             sb.AppendLine($"| Agent / seed | {agent} / {seed} |");
             sb.AppendLine($"| Duration | {ctx.SessionTime:0.0} s |");
             sb.AppendLine($"| Distance covered | {distance:0} m |");
+            sb.AppendLine($"| Level covered | {ctx.Coverage.Percent:0}% ({ctx.Coverage.VisitedCount} of {ctx.Coverage.Spots.Count} spots) |");
             sb.AppendLine($"| Ended because | {ctx.StopReason} |");
             sb.AppendLine($"| Issues found | {ctx.Bugs.Count} |");
             sb.AppendLine();
@@ -112,6 +113,17 @@ namespace QAHarness
             else
             {
                 sb.AppendLine("No issues detected in this session.");
+            }
+
+            if (ctx.Agent is AiAgent ai)
+            {
+                sb.AppendLine();
+                sb.AppendLine("## AI decisions");
+                sb.AppendLine($"{ai.AiDecisions} by the AI, {ai.FallbackDecisions} by simple rules. {ai.Usage}.");
+                sb.AppendLine();
+                sb.AppendLine("| Time | Chosen by | Target | Action | Reason |");
+                sb.AppendLine("|---|---|---|---|---|");
+                foreach (var line in ai.Log) sb.AppendLine($"| {line} |");
             }
 
             File.WriteAllText(Path.Combine(SessionDir, "SUMMARY.md"), sb.ToString());

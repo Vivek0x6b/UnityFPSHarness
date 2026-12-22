@@ -1,7 +1,15 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace QAHarness
 {
+    public struct Landmark
+    {
+        public string Name;      // unique, for example Enemy1
+        public string Type;      // for example enemy, health pickup
+        public Vector3 Position;
+    }
+
     // The only game-specific part of the harness. One small adapter per game.
     public interface IGameAdapter
     {
@@ -17,5 +25,8 @@ namespace QAHarness
 
         // Closest enemy, preferring one the player can see. Return false if the game has none.
         bool TryGetEnemy(Vector3 eye, out Vector3 position, out bool visible);
+
+        // Interesting things the AI may choose to test.
+        IEnumerable<Landmark> GetLandmarks();
     }
 }

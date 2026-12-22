@@ -5,11 +5,13 @@ using UnityEngine;
 
 namespace QAHarness
 {
+    public enum AgentKind { Monkey, Hunter, AI }
+
     // Runs one autonomous test session: agent plays, detectors watch, reports get written.
     public class QAHarnessRunner : MonoBehaviour
     {
         public int Seed = 1234;
-        public bool UseHunter = false;
+        public AgentKind Kind = AgentKind.Monkey;
         public float SessionSeconds = 120f;
         public bool GodMode = true;
         public bool StopPlayModeWhenDone = true;
@@ -68,10 +70,21 @@ namespace QAHarness
                 yield break;
             }
 
+            if (Kind == AgentKind.AI && !OpenAiClient.HasKey)
+            {
+                Debug.LogError("[QAHarness] OPENAI_API_KEY not found. Set it, then restart Unity and Unity Hub.");
+                Finish();
+                yield break;
+            }
+
+            var coverage = new CoverageMap(adapter.Player.position);
+            Debug.Log($"[QAHarness] Coverage map: {coverage.Spots.Count} reachable spots.");
+
             ctx = new HarnessContext
             {
                 Adapter = adapter,
-                Agent = UseHunter ? (IAgent)new HunterAgent() : new RandomAgent(),
+                Agent = CreateAgent(adapter, coverage),
+                Coverage = coverage,
                 Seed = Seed,
                 SpawnPosition = adapter.Player.position
             };
@@ -119,7 +132,7 @@ namespace QAHarness
                 };
                 obs.EyePosition = Camera.main != null ? Camera.main.transform.position : p.position + Vector3.up * 1.6f;
                 obs.HasEnemy = adapter.TryGetEnemy(obs.EyePosition, out obs.EnemyPosition, out obs.EnemyVisible);
-                if (UseHunter && obs.HasEnemy && ctx.SessionTime >= nextPathTime)
+                if (Kind != AgentKind.Monkey && obs.HasEnemy && ctx.SessionTime >= nextPathTime)
                 {
                     nextPathTime = ctx.SessionTime + 0.25f;
                     hasPathStep = WorldSensor.TryGetPathStep(p.position, obs.EnemyPosition, out pathStep);
@@ -136,17 +149,28 @@ namespace QAHarness
 
                 distance += Vector3.Distance(lastPos, p.position);
                 lastPos = p.position;
+                coverage.MarkVisited(p.position);
 
-                status = $"{ctx.SessionTime:0}s / {SessionSeconds:0}s   walked {distance:0} m   issues {ctx.Bugs.Count}\n{action}";
+                status = $"{ctx.SessionTime:0}s / {SessionSeconds:0}s   covered {coverage.Percent:0}%   issues {ctx.Bugs.Count}\n{action}";
                 if (ctx.SessionTime >= nextStatusLog)
                 {
                     nextStatusLog += 10f;
-                    Debug.Log($"[QAHarness] {ctx.SessionTime:0}s: walked {distance:0} m, position {p.position}, pitch {obs.CameraPitch:0}, {action}");
+                    Debug.Log($"[QAHarness] {ctx.SessionTime:0}s: walked {distance:0} m, covered {coverage.Percent:0}%, position {p.position}, pitch {obs.CameraPitch:0}, {action}");
                 }
                 yield return null;
             }
 
             Finish();
+        }
+
+        IAgent CreateAgent(IGameAdapter adapter, CoverageMap coverage)
+        {
+            switch (Kind)
+            {
+                case AgentKind.AI: return new AiAgent(adapter, coverage);
+                case AgentKind.Hunter: return new HunterAgent();
+                default: return new RandomAgent();
+            }
         }
 
         // Same time step every frame, so runs with the same seed stay as close as possible.
@@ -248,7 +272,7 @@ namespace QAHarness
         void OnGUI()
         {
             if (finished) return;
-            GUI.Box(new Rect(10, Screen.height - 70, 620, 60), "QA Harness " + (UseHunter ? "(Hunter): " : "(Monkey): ") + status);
+            GUI.Box(new Rect(10, Screen.height - 70, 620, 60), "QA Harness " + "(" + Kind + "): " + status);
         }
 
         static float GetCameraPitch()
@@ -288,8 +312,9 @@ namespace QAHarness
             }
 
             foreach (var d in detectors) d.End(ctx);
+            (ctx.Agent as System.IDisposable)?.Dispose();
             writer.WriteSummary(ctx, distance);
-            Debug.Log($"[QAHarness] Session finished: {ctx.StopReason}. {ctx.Bugs.Count} issue(s) found. Reports: {writer.SessionDir}");
+            Debug.Log($"[QAHarness] Session finished: {ctx.StopReason}. Covered {ctx.Coverage.Percent:0}% of the level. {ctx.Bugs.Count} issue(s) found. Reports: {writer.SessionDir}");
 
 #if UNITY_EDITOR
             if (StopPlayModeWhenDone) UnityEditor.EditorApplication.isPlaying = false;
