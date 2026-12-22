@@ -93,6 +93,7 @@ namespace QAHarness
                 {
                     Position = p.position,
                     Forward = p.forward,
+                    CameraPitch = GetCameraPitch(),
                     Health = adapter.CurrentHealth,
                     MaxHealth = adapter.MaxHealth,
                     Time = ctx.SessionTime
@@ -124,6 +125,13 @@ namespace QAHarness
             Application.targetFrameRate = 60;
             Time.captureDeltaTime = 1f / 60f;
             Random.InitState(Seed);
+        }
+
+        static float GetCameraPitch()
+        {
+            var cam = Camera.main;
+            if (cam == null) return 0f;
+            return Mathf.Asin(Mathf.Clamp(cam.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
         }
 
         void RestoreTiming()

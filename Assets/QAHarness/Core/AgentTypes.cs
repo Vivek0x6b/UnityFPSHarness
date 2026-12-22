@@ -22,6 +22,7 @@ namespace QAHarness
     {
         public Vector3 Position;
         public Vector3 Forward;
+        public float CameraPitch;  // degrees, 0 = level, negative = looking down
         public float Health;
         public float MaxHealth;
         public float Time;

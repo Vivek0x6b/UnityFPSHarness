@@ -33,6 +33,7 @@ namespace QAHarness.EditorTools
             SessionState.SetBool(QAHarnessBootstrap.RunKey, true);
             SessionState.SetInt(QAHarnessBootstrap.SeedKey, seed);
             SessionState.SetFloat(QAHarnessBootstrap.DurationKey, DefaultSeconds);
+            EditorApplication.ExecuteMenuItem("Window/General/Game"); // focus the Game view so it receives input
             EditorApplication.isPlaying = true;
         }
     }

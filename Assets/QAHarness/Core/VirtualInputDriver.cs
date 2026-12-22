@@ -12,9 +12,15 @@ namespace QAHarness
         readonly Keyboard keyboard;
         readonly Mouse mouse;
         readonly List<Key> keys = new List<Key>();
+        readonly List<InputDevice> disabledDevices = new List<InputDevice>();
 
         public VirtualInputDriver()
         {
+            // Turn off the real mouse and keyboard so the tester can't disturb the session.
+            foreach (var device in InputSystem.devices)
+                if (device.enabled && (device is Mouse || device is Keyboard)) disabledDevices.Add(device);
+            foreach (var device in disabledDevices) InputSystem.DisableDevice(device);
+
             keyboard = InputSystem.AddDevice<Keyboard>("QAHarness Keyboard");
             mouse = InputSystem.AddDevice<Mouse>("QAHarness Mouse");
         }
@@ -45,6 +51,14 @@ namespace QAHarness
         {
             if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
             if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+
+            foreach (var device in disabledDevices)
+            {
+                if (!device.added) continue;
+                InputSystem.EnableDevice(device);
+                device.MakeCurrent();
+            }
+            disabledDevices.Clear();
         }
     }
 }

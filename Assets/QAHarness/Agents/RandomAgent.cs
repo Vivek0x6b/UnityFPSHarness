@@ -21,6 +21,12 @@ namespace QAHarness
         float turnDeadline;
         float lastYaw;
 
+        const float LevelPixelsPerSecond = 180f;
+        bool leveling;
+        float pitchSign = 1f;  // some games invert vertical look, so this is learned
+        float pitchCheckTime;
+        float pitchAtCheck;
+
         public string Name => "RandomAgent";
 
         public void Reset(int seed)
@@ -30,10 +36,34 @@ namespace QAHarness
             sprint = fire = jumpPending = false;
             nextDecisionTime = 0f;
             turnTarget = turned = turnDeadline = 0f;
+            leveling = false;
+            pitchSign = 1f;
         }
 
         float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
         float Side() => rng.NextDouble() < 0.5 ? -1f : 1f;
+
+        // Brings the camera back to level. Flips direction if the angle is getting worse.
+        float LevelCamera(Observation obs, float deltaTime)
+        {
+            float off = Mathf.Abs(obs.CameraPitch);
+            if (!leveling && off > 10f)
+            {
+                leveling = true;
+                pitchAtCheck = off;
+                pitchCheckTime = obs.Time + 0.3f;
+            }
+            if (off < 4f) leveling = false;
+            if (!leveling) return 0f;
+
+            if (obs.Time >= pitchCheckTime)
+            {
+                if (off >= pitchAtCheck - 0.1f) pitchSign = -pitchSign;
+                pitchAtCheck = off;
+                pitchCheckTime = obs.Time + 0.3f;
+            }
+            return -Mathf.Sign(obs.CameraPitch) * pitchSign * LevelPixelsPerSecond * deltaTime;
+        }
 
         public AgentAction Decide(Observation obs, float deltaTime)
         {
@@ -67,9 +97,9 @@ namespace QAHarness
             var action = new AgentAction
             {
                 Move = move,
-                Look = turning
-                    ? new Vector2(Mathf.Sign(turnTarget) * TurnPixelsPerSecond * deltaTime, 0f)
-                    : Vector2.zero,
+                Look = new Vector2(
+                    turning ? Mathf.Sign(turnTarget) * TurnPixelsPerSecond * deltaTime : 0f,
+                    LevelCamera(obs, deltaTime)),
                 Sprint = sprint,
                 Fire = fire,
                 Jump = jumpPending   // a jump is a single press, not held
