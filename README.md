@@ -37,26 +37,35 @@ The AI can only choose from places the harness offers, so it can't make up a loc
 | 25s | Push into a wall | This dead end may have an invisible blocker or a gap that traps the player. |
 | 55s | Push into a wall | This low-coverage corner sits on a lower level, where the turn may hide a gap or snag the player. |
 
-## First results
+## Results
 
-```mermaid
-xychart-beta horizontal
-    title "How much of the level each agent covered (%)"
-    x-axis [AI, Rules, Monkey, Hunter]
-    y-axis 0 --> 40
-    bar [37, 23, 7, 6]
-```
+I ran three agents for 10 minutes each on 3 different seeds, so 90 minutes of play in total. For each seed they got the same planted bugs in the same places.
 
-| Agent | Level covered | Time played |
+| Agent | Level covered, average | Lowest to highest | Planted bugs reached |
+|---|---|---|---|
+| AI (gpt-6-luna) | 86% | 86 to 87% | 10 of 15 |
+| Rules | 57% | 33 to 69% | 9 of 15 |
+| Monkey | 24% | 17 to 34% | 5 of 15 |
+
+These are the maps from one of the seeds. Green is visited, grey is not, blue is the path and red is a bug report.
+
+| Monkey | Rules | AI |
 |---|---|---|
-| AI | 37% | 180 s |
-| Rules | 23% | 180 s |
-| Monkey | 7% | 180 s |
-| Hunter | 6% | 24 s, because it won |
+| ![Monkey coverage map](docs/coverage-monkey.png) | ![Rules coverage map](docs/coverage-rules.png) | ![AI coverage map](docs/coverage-ai.png) |
 
-The AI and Rules agents share the same movement code, so the gap between them comes from the choices. It's one run each, so I don't treat it as proof yet.
+The AI and Rules agents share the same movement code, so the difference comes from what they choose to do. Apart from a planted trap, the AI never got stuck. The Monkey got stuck in all three of its runs and Rules in one, and that pulled their numbers down.
 
-### Do the detectors work?
+Covering more of the level didn't make the AI much better at finding the planted bugs. It reached 10 and Rules reached 9. Three seeds is still a small test, so I'd call the coverage result promising and the bug result a tie.
+
+The three AI runs used about 101,000 tokens together, which cost around 2 cents.
+
+## A real bug it led to
+
+In 7 of the 9 runs the harness reported an error I hadn't planted. I followed it to `ObjectiveHUDManager.cs` in Unity's template. When the objective display is destroyed, it adds its event listener again when it should remove it.
+
+In normal play this is a small leak that nobody would notice. It only turned into an error because I had recompiled scripts while the game was running. The full report is in [docs/bug-objective-listener.md](docs/bug-objective-listener.md).
+
+## Do the detectors work?
 
 The harness can break the game on purpose in 5 known ways, take the player to each one and check whether it gets reported. A report only counts if it comes from the right detector and from within 6 m of the bug.
 
@@ -70,7 +79,7 @@ The harness can break the game on purpose in 5 known ways, take the player to ea
 
 The first version of this check said 5 out of 5 too, but that was wrong. The bot had walked over the missing floor and fallen off a different edge 20 m away, and the check counted it. That is why the distance is part of it now.
 
-This shows the detectors work when a bot reaches the bug. Finding the bugs without help is harder. In the 3-minute runs above, no agent reached more than 1 of the 5. I'm working on 10-minute runs with 3 different seeds.
+That check starts with the player standing still. In the long runs the player was often moving, and 19 of the 24 planted bugs that were reached got reported. The invisible trap was the worst, with 1 of 4. I think a running player could slip out before the walls were in place, and one script error was hidden because it had the same text as the real bug above. I've changed both, but I haven't repeated the long runs yet.
 
 ## What it catches
 
