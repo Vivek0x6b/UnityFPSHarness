@@ -14,6 +14,7 @@ namespace QAHarness
         public string ExtraDetails;
         public float Time;
         public Vector3 Position;
+        public Vector3? Origin;      // where the problem started, if that is not where the player is now
         public string ScreenshotFile;
         public string[] RecentActions;
     }

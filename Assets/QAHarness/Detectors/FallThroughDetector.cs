@@ -36,6 +36,7 @@ namespace QAHarness
                     Severity = "Needs review",
                     Category = "Collision / Level geometry",
                     Detector = Name,
+                    Origin = lastGrounded,
                     Expected = "Player stays on the level, unless this edge is meant to be open.",
                     Actual = $"Player last stood at {lastGrounded} and then fell more than {MaxDropBelowSpawn}m. " +
                              "Check that spot: open cliff (by design) or missing floor (bug)?"

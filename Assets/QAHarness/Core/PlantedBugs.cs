@@ -19,6 +19,7 @@ namespace QAHarness
             public bool Reached;
             public float ReachedAt;
             public bool Caught;
+            public float ReportDistance;
             public Action Start;
             public Action Undo;
             public float UndoAfter;
@@ -28,11 +29,12 @@ namespace QAHarness
         const float TourStart = 6f;
         const float TourStep = 22f;
         const float TriggerRadius = 2.5f;
+        const float MatchDistance = 6f;   // a report further away is about something else
 
         readonly List<Bug> bugs = new List<Bug>();
         readonly IGameAdapter adapter;
         readonly List<GameObject> walls = new List<GameObject>();
-        Collider floor;
+        readonly List<Collider> floor = new List<Collider>();
         readonly bool tour;      // detector check: take the player to every bug, one after another
         int tourIndex;
         float nextTourTime = TourStart;
@@ -108,16 +110,18 @@ namespace QAHarness
             }
         }
 
-        // Match every report to a planted bug by detector and time. Anything left over needs a human check.
+        // Match every report to a planted bug by detector, time and place. Anything left over needs a human check.
         public void Score(HarnessContext ctx)
         {
             var unmatched = new List<BugReport>(ctx.Bugs);
             foreach (var b in bugs.Where(b => b.Reached))
             {
                 var match = unmatched.FirstOrDefault(r => r.Detector == b.Detector
-                    && r.Time >= b.ReachedAt - 0.1f && r.Time <= b.ReachedAt + b.ReportWindow);
+                    && r.Time >= b.ReachedAt - 0.1f && r.Time <= b.ReachedAt + b.ReportWindow
+                    && Vector3.Distance(r.Origin ?? r.Position, b.Position) < MatchDistance);
                 if (match == null) continue;
                 b.Caught = true;
+                b.ReportDistance = Vector3.Distance(match.Origin ?? match.Position, b.Position);
                 unmatched.Remove(match);
             }
             OtherReports = unmatched.Count;
@@ -128,22 +132,32 @@ namespace QAHarness
             string.Join(",", bugs.Where(b => b.Reached).Select(b => b.Name + "=" + (b.Caught ? "caught" : "missed")));
 
         public IEnumerable<string> TableRows() =>
-            bugs.Select(b => $"| {b.Name} | {(b.Reached ? $"yes, {b.ReachedAt:0}s" : "no")} | {(b.Caught ? "yes" : b.Reached ? "MISSED" : "-")} |");
+            bugs.Select(b => $"| {b.Name} | {(b.Reached ? $"yes, {b.ReachedAt:0}s" : "no")} | {(b.Caught ? $"yes, {b.ReportDistance:0.0} m away" : b.Reached ? "MISSED" : "-")} |");
 
         // ---------- The bugs ----------
 
+        // Levels are often built from small tiles, so every floor piece around the player has to go.
         void RemoveFloor()
         {
-            if (!Physics.Raycast(adapter.Player.position + Vector3.up * 0.5f, Vector3.down, out var hit, 4f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return;
-            floor = hit.collider;
-            floor.enabled = false;
+            const float half = 2.5f;
+            Vector3 center = adapter.Player.position + Vector3.up * 0.5f;
+            for (float x = -half; x <= half; x += 0.5f)
+            for (float z = -half; z <= half; z += 0.5f)
+                foreach (var hit in Physics.RaycastAll(center + new Vector3(x, 0f, z), Vector3.down, 6f,
+                             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.normal.y < 0.5f || floor.Contains(hit.collider)) continue;
+                    if (hit.collider.transform.IsChildOf(adapter.Player)) continue;
+                    floor.Add(hit.collider);
+                }
+            foreach (var piece in floor) piece.enabled = false;
+            Debug.Log($"[QAHarness] Planted hole: {floor.Count} floor pieces removed.");
         }
 
         void RestoreFloor()
         {
-            if (floor != null) floor.enabled = true;
-            floor = null;
+            foreach (var piece in floor) if (piece != null) piece.enabled = true;
+            floor.Clear();
         }
 
         void BuildTrap()
