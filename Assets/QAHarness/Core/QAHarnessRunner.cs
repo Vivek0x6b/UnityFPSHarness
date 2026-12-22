@@ -184,8 +184,8 @@ namespace QAHarness
         {
             switch (Kind)
             {
-                case AgentKind.AI: return new AiAgent(adapter, coverage, true);
-                case AgentKind.Rules: return new AiAgent(adapter, coverage, false);
+                case AgentKind.AI: return new AiAgent(adapter, coverage, true, SessionSeconds);
+                case AgentKind.Rules: return new AiAgent(adapter, coverage, false, SessionSeconds);
                 case AgentKind.Hunter: return new HunterAgent();
                 default: return new RandomAgent();
             }

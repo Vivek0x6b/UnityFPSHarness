@@ -10,11 +10,11 @@ namespace QAHarness
     // The AI can only pick from places and actions the harness offers, so it can't invent a location.
     public class AiAgent : IAgent, IDisposable
     {
-        const int MaxRequests = 30;
+        const int MaxRequests = 80;
         const int MaxErrorsInARow = 3;
         const float TravelTimeout = 20f;
         const float ActionSeconds = 2.5f;
-        const float AttackAllowedAfter = 120f;   // killing every enemy ends the game, so test first
+        readonly float attackAllowedAfter;       // killing every enemy ends the game, so test first
 
         static readonly string[] Actions = { "look_around", "jump_repeatedly", "push_into_wall", "shoot_around", "attack_enemy" };
 
@@ -66,8 +66,9 @@ namespace QAHarness
 
         public string Name => useAi ? $"AiAgent ({client.Model})" : "RulesAgent";
 
-        public AiAgent(IGameAdapter adapter, CoverageMap map, bool useAi)
+        public AiAgent(IGameAdapter adapter, CoverageMap map, bool useAi, float sessionSeconds)
         {
+            attackAllowedAfter = sessionSeconds * 0.8f;
             this.useAi = useAi;
             aiDisabled = !useAi;   // same body and targets without the AI, for a fair comparison
             this.adapter = adapter;
@@ -187,7 +188,7 @@ namespace QAHarness
         {
             var sb = new StringBuilder();
             sb.AppendLine($"Time: {obs.Time:0}s. Health: {obs.Health:0}/{obs.MaxHealth:0}. Level covered: {map.Percent:0}%.");
-            sb.AppendLine($"attack_enemy allowed: {(obs.Time >= AttackAllowedAfter ? "yes" : "no")}");
+            sb.AppendLine($"attack_enemy allowed: {(obs.Time >= attackAllowedAfter ? "yes" : "no")}");
             sb.AppendLine("Targets:");
             foreach (var t in offered)
             {
@@ -215,7 +216,7 @@ namespace QAHarness
                 var picked = offered.FirstOrDefault(t => t.Id == d.target);
                 if (picked == null) { error = $"AI picked an unknown target '{d.target}'"; continue; }
                 if (!Actions.Contains(d.action)) { error = $"AI picked an unknown action '{d.action}'"; continue; }
-                if (d.action == "attack_enemy" && (obs.Time < AttackAllowedAfter || picked.Type != "enemy"))
+                if (d.action == "attack_enemy" && (obs.Time < attackAllowedAfter || picked.Type != "enemy"))
                 {
                     error = "AI tried to attack when it was not allowed";
                     continue;

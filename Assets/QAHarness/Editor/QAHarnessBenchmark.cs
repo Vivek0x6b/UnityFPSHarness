@@ -16,7 +16,9 @@ namespace QAHarness.EditorTools
     {
         const string QueueKey = "QAHarness.BenchQueue";
         const string ActiveKey = "QAHarness.BenchActive";
-        const float Seconds = 180f;
+        const string SecondsKey = "QAHarness.BenchSeconds";
+
+        static float Seconds => SessionState.GetFloat(SecondsKey, 180f);
 
         static QAHarnessBenchmark()
         {
@@ -25,12 +27,15 @@ namespace QAHarness.EditorTools
         }
 
         [MenuItem("QA Harness/Run Benchmark, 1 seed (12 min, uses OpenAI credit)", priority = 40)]
-        static void Quick() => Begin(new[] { 1234 }, true);
+        static void Quick() => Begin(new[] { 1234 }, true, 180f);
 
         [MenuItem("QA Harness/Run Benchmark, 5 seeds (50 min, uses OpenAI credit)", priority = 41)]
-        static void Full() => Begin(new[] { 101, 202, 303, 404, 505 }, false);
+        static void Full() => Begin(new[] { 101, 202, 303, 404, 505 }, false, 180f);
 
-        static void Begin(int[] seeds, bool includeHunter)
+        [MenuItem("QA Harness/Run Long Benchmark, 3 seeds, 10 min each (95 min, uses OpenAI credit)", priority = 42)]
+        static void Long() => Begin(new[] { 101, 202, 303 }, false, 600f);
+
+        static void Begin(int[] seeds, bool includeHunter, float seconds)
         {
             if (EditorApplication.isPlaying) { Debug.LogWarning("[QAHarness] Stop Play mode first."); return; }
             var agents = new List<AgentKind> { AgentKind.Monkey, AgentKind.Rules, AgentKind.AI };
@@ -38,6 +43,7 @@ namespace QAHarness.EditorTools
 
             SessionState.SetString(QueueKey, string.Join(",", seeds.SelectMany(s => agents.Select(a => $"{(int)a}:{s}"))));
             SessionState.SetString(QAHarnessBootstrap.BenchRowsKey, "");
+            SessionState.SetFloat(SecondsKey, seconds);
             SessionState.SetBool(ActiveKey, true);
             Next();
         }
