@@ -57,13 +57,17 @@ The AI and Rules agents share the same movement code, so the difference comes fr
 
 Covering more of the level didn't make the AI much better at finding the planted bugs. It reached 10 and Rules reached 9. Three seeds is still a small test, so I'd call the coverage result promising and the bug result a tie.
 
+There is one problem with these numbers. The bug below was active in at least 7 of the 9 runs, so some agents may have been held up by an enemy that couldn't die. I'm going to repeat the runs with a fresh start of Unity.
+
 The three AI runs used about 101,000 tokens together, which cost around 2 cents.
 
-## A real bug it led to
+## A real bug it found
 
-In 7 of the 9 runs the harness reported an error I hadn't planted. I followed it to `ObjectiveHUDManager.cs` in Unity's template. When the objective display is destroyed, it adds its event listener again when it should remove it.
+In 7 of the 9 runs the harness reported an error I hadn't planted. I followed it to one wrong call in Unity's template. When the objective display is destroyed, it adds its event listener again when it should remove it.
 
-In normal play this is a small leak that nobody would notice. It only turned into an error because I had recompiled scripts while the game was running. The full report is in [docs/bug-objective-listener.md](docs/bug-objective-listener.md).
+Then I reproduced it by hand. If scripts recompile while the game is running, the next enemy you kill stays alive at 0 HP and more shots do nothing. It only happens in the editor, so someone playing a finished build shouldn't see it.
+
+The steps, the cause and the stack trace are in [docs/bug-objective-listener.md](docs/bug-objective-listener.md).
 
 ## Do the detectors work?
 
