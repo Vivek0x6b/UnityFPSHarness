@@ -25,6 +25,9 @@ namespace QAHarness
         int oldTargetFps;
         float oldCaptureDelta;
         bool timingChanged;
+        string status = "Starting";
+        float nextStatusLog = 10f;
+        bool sawForwardKey;
 
         IEnumerator Start()
         {
@@ -50,6 +53,15 @@ namespace QAHarness
             adapter.SetGodMode(GodMode);
             yield return new WaitForSeconds(1f); // let the level settle
 
+            input = new VirtualInputDriver();
+            bool inputWorks = false;
+            yield return InputSelfTest(adapter, ok => inputWorks = ok);
+            if (!inputWorks)
+            {
+                Finish();
+                yield break;
+            }
+
             ctx = new HarnessContext
             {
                 Adapter = adapter,
@@ -72,7 +84,6 @@ namespace QAHarness
             };
             foreach (var d in detectors) d.Begin(ctx);
 
-            input = new VirtualInputDriver();
             startTime = Time.time;
             lastPos = adapter.Player.position;
             Debug.Log($"[QAHarness] Session started: {adapter.GameName}, agent {ctx.Agent.Name}, seed {Seed}, {SessionSeconds:0}s, god mode {GodMode}.");
@@ -108,6 +119,13 @@ namespace QAHarness
 
                 distance += Vector3.Distance(lastPos, p.position);
                 lastPos = p.position;
+
+                status = $"{ctx.SessionTime:0}s / {SessionSeconds:0}s   walked {distance:0} m   issues {ctx.Bugs.Count}\n{action}";
+                if (ctx.SessionTime >= nextStatusLog)
+                {
+                    nextStatusLog += 10f;
+                    Debug.Log($"[QAHarness] {ctx.SessionTime:0}s: walked {distance:0} m, position {p.position}, pitch {obs.CameraPitch:0}, {action}");
+                }
                 yield return null;
             }
 
@@ -125,6 +143,68 @@ namespace QAHarness
             Application.targetFrameRate = 60;
             Time.captureDeltaTime = 1f / 60f;
             Random.InitState(Seed);
+        }
+
+        // Presses walk, turn and jump, and checks that the player really reacts.
+        // Without this, a broken setup would look like a clean run with no bugs.
+        IEnumerator InputSelfTest(IGameAdapter adapter, System.Action<bool> done)
+        {
+            status = "Input self-test";
+            var p = adapter.Player;
+
+            sawForwardKey = false;
+            float walked = 0f;
+            var directions = new[] { new Vector2(0, 1), new Vector2(0, -1), new Vector2(1, 0), new Vector2(-1, 0) };
+            foreach (var dir in directions)
+            {
+                Vector3 from = p.position;
+                yield return Hold(new AgentAction { Move = dir }, 0.5f);
+                Vector3 delta = p.position - from;
+                delta.y = 0f;
+                walked = Mathf.Max(walked, delta.magnitude);
+            }
+
+            float yaw = p.eulerAngles.y;
+            yield return Hold(new AgentAction { Look = new Vector2(4f, 0f) }, 0.5f);
+            float turnedBy = Mathf.Abs(Mathf.DeltaAngle(yaw, p.eulerAngles.y));
+
+            float groundY = p.position.y;
+            float peak = 0f;
+            input.Apply(new AgentAction { Jump = true });
+            yield return null;
+            for (float t = 0f; t < 0.6f; t += Time.deltaTime)
+            {
+                input.Apply(new AgentAction());
+                peak = Mathf.Max(peak, p.position.y - groundY);
+                yield return null;
+            }
+
+            bool ok = walked > 0.3f && turnedBy > 1f;
+            string result = $"walk {walked:0.00} m, turn {turnedBy:0.0} deg, jump {peak:0.00} m, " +
+                            $"key received {sawForwardKey}, cursor {Cursor.lockState}, focused {Application.isFocused}, " +
+                            $"time scale {Time.timeScale}";
+            if (ok) Debug.Log($"[QAHarness] SELF-TEST PASSED: {result}");
+            else Debug.LogError($"[QAHarness] SELF-TEST FAILED, session cancelled: {result}");
+            done(ok);
+        }
+
+        IEnumerator Hold(AgentAction action, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                input.Apply(action);
+                yield return null;
+                if (input.ForwardKeyIsDown) sawForwardKey = true;
+            }
+            input.Release();
+            yield return null;
+        }
+
+        void OnGUI()
+        {
+            if (finished) return;
+            GUI.Box(new Rect(10, Screen.height - 70, 620, 60), "QA Harness: " + status);
         }
 
         static float GetCameraPitch()
@@ -155,7 +235,13 @@ namespace QAHarness
                 input.Dispose();
                 input = null;
             }
-            if (ctx == null) return;
+            if (ctx == null)
+            {
+#if UNITY_EDITOR
+                if (StopPlayModeWhenDone) UnityEditor.EditorApplication.isPlaying = false;
+#endif
+                return;
+            }
 
             foreach (var d in detectors) d.End(ctx);
             writer.WriteSummary(ctx, distance);

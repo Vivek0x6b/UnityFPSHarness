@@ -23,6 +23,8 @@ namespace QAHarness
 
         const float LevelPixelsPerSecond = 180f;
         bool leveling;
+        Vector3 lastPosition;
+        float blockedTime;
         float pitchSign = 1f;  // some games invert vertical look, so this is learned
         float pitchCheckTime;
         float pitchAtCheck;
@@ -38,6 +40,7 @@ namespace QAHarness
             turnTarget = turned = turnDeadline = 0f;
             leveling = false;
             pitchSign = 1f;
+            blockedTime = 0f;
         }
 
         float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -69,8 +72,15 @@ namespace QAHarness
         {
             float yaw = Mathf.Atan2(obs.Forward.x, obs.Forward.z) * Mathf.Rad2Deg;
 
-            if (obs.Time >= nextDecisionTime)
+            // Walking but not getting anywhere: turn well away from the wall.
+            float speed = deltaTime > 0f ? Vector3.Distance(obs.Position, lastPosition) / deltaTime : 0f;
+            lastPosition = obs.Position;
+            blockedTime = move != Vector2.zero && speed < 0.5f ? blockedTime + deltaTime : 0f;
+            bool blocked = blockedTime > 0.8f;
+
+            if (blocked || obs.Time >= nextDecisionTime)
             {
+                blockedTime = 0f;
                 nextDecisionTime = obs.Time + Range(1.5f, 3.5f);
 
                 double r = rng.NextDouble();
@@ -79,7 +89,7 @@ namespace QAHarness
                 else if (r < 0.90) move = new Vector2(Side(), 1f);
                 else move = new Vector2(0f, -1f);
 
-                turnTarget = Range(-120f, 120f);
+                turnTarget = blocked ? Side() * Range(90f, 180f) : Range(-120f, 120f);
                 turned = 0f;
                 turnDeadline = obs.Time + MaxTurnSeconds;
                 lastYaw = yaw;

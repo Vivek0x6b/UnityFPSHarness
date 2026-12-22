@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -14,8 +15,28 @@ namespace QAHarness
         readonly List<Key> keys = new List<Key>();
         readonly List<InputDevice> disabledDevices = new List<InputDevice>();
 
+        // True if Unity accepted the virtual key press. Used by the input self-test.
+        public bool ForwardKeyIsDown => keyboard != null && keyboard.wKey.isPressed;
+
+        readonly bool oldRunInBackground;
+        readonly InputSettings.BackgroundBehavior oldBackground;
+#if UNITY_EDITOR
+        readonly InputSettings.EditorInputBehaviorInPlayMode oldEditorBehavior;
+#endif
+
         public VirtualInputDriver()
         {
+            // By default Unity drops input when the Game view is not focused. Turn that off during a session.
+            oldRunInBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            oldBackground = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            oldEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+
             // Turn off the real mouse and keyboard so the tester can't disturb the session.
             foreach (var device in InputSystem.devices)
                 if (device.enabled && (device is Mouse || device is Keyboard)) disabledDevices.Add(device);
@@ -59,6 +80,12 @@ namespace QAHarness
                 device.MakeCurrent();
             }
             disabledDevices.Clear();
+
+            Application.runInBackground = oldRunInBackground;
+            InputSystem.settings.backgroundBehavior = oldBackground;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode = oldEditorBehavior;
+#endif
         }
     }
 }
