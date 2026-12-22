@@ -56,9 +56,21 @@ xychart-beta horizontal
 
 The AI and Rules agents share the same movement code, so the gap between them comes from the choices. It's one run each, so I don't treat it as proof yet.
 
-The benchmark also breaks the game in 5 known ways to check the detectors. So far only one of those bugs has been reached, a 400 ms freeze. Three agents walked into it and it was reported all three times. The other four are still untested.
+### Do the detectors work?
 
-I'm working on runs with 5 different seeds and a check that takes the player to every planted bug.
+The harness can break the game on purpose in 5 known ways, take the player to each one and check whether it gets reported. A report only counts if it comes from the right detector and from within 6 m of the bug.
+
+| Planted bug | Caught | Distance from the bug |
+|---|---|---|
+| Missing floor | Yes | 1.2 m |
+| Invisible trap | Yes | 1.3 m |
+| Health above the maximum | Yes | 0.8 m |
+| Script error | Yes | 1.4 m |
+| 400 ms freeze | Yes | 1.2 m |
+
+The first version of this check said 5 out of 5 too, but that was wrong. The bot had walked over the missing floor and fallen off a different edge 20 m away, and the check counted it. That is why the distance is part of it now.
+
+This shows the detectors work when a bot reaches the bug. Finding the bugs without help is harder. In the 3-minute runs above, no agent reached more than 1 of the 5. I'm working on 10-minute runs with 3 different seeds.
 
 ## What it catches
 
@@ -119,7 +131,7 @@ The game has to use Unity's Input System with WASD and mouse. I've only tried it
 ## Limits
 
 - All sessions run with god mode on, so the player can't die.
-- Two runs with the same seed are close but not identical, because physics and enemies can vary.
+- The same seed doesn't guarantee the same run, because physics and enemies can vary.
 - It can't judge things like bad animation, wrong text or whether a fight is fun.
 - Frame times are measured in the Unity editor and should be checked again in a build.
 
