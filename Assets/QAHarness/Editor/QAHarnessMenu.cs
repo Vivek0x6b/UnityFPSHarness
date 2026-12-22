@@ -21,6 +21,9 @@ namespace QAHarness.EditorTools
         [MenuItem("QA Harness/Run Monkey Session (random seed)", priority = 2)]
         static void RunRandomSeed() => Run(new System.Random().Next(1, 100000));
 
+        [MenuItem("QA Harness/Run Detector Check (all 5 planted bugs, 2 min)", priority = 39)]
+        static void RunDetectorCheck() => Run(1234, AgentKind.Monkey, 180f, true, true);
+
         [MenuItem("QA Harness/Open Reports Folder", priority = 20)]
         static void OpenReports()
         {
@@ -29,7 +32,7 @@ namespace QAHarness.EditorTools
             EditorUtility.RevealInFinder(dir);
         }
 
-        public static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds, bool plantBugs = false)
+        public static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds, bool plantBugs = false, bool tour = false)
         {
             if (EditorApplication.isPlaying)
             {
@@ -39,6 +42,7 @@ namespace QAHarness.EditorTools
             SessionState.SetBool(QAHarnessBootstrap.RunKey, true);
             SessionState.SetInt(QAHarnessBootstrap.AgentKey, (int)kind);
             SessionState.SetBool(QAHarnessBootstrap.PlantKey, plantBugs);
+            SessionState.SetBool(QAHarnessBootstrap.TourKey, tour);
             SessionState.SetInt(QAHarnessBootstrap.SeedKey, seed);
             SessionState.SetFloat(QAHarnessBootstrap.DurationKey, seconds);
             EditorApplication.ExecuteMenuItem("Window/General/Game"); // focus the Game view so it receives input

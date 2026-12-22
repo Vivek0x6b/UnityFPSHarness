@@ -115,6 +115,17 @@ namespace QAHarness
                 sb.AppendLine("No issues detected in this session.");
             }
 
+            byte[] map = ctx.Coverage.DrawPng(ctx.Bugs.Select(b => b.Position));
+            if (map != null)
+            {
+                File.WriteAllBytes(Path.Combine(SessionDir, "coverage.png"), map);
+                sb.AppendLine();
+                sb.AppendLine("## Coverage map");
+                sb.AppendLine("Top-down view. Green = visited, grey = not visited, blue = path walked, red = bug report.");
+                sb.AppendLine();
+                sb.AppendLine("![Coverage map](coverage.png)");
+            }
+
             if (ctx.Planted != null)
             {
                 sb.AppendLine();

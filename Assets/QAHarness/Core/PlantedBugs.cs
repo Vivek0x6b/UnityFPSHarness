@@ -6,7 +6,7 @@ using UnityEngine;
 namespace QAHarness
 {
     // Breaks the running game in 5 known ways to measure the harness itself.
-    // Nothing is saved to the project. The places are the same for every agent.
+    // Nothing is saved to the project. The same seed gives the same places for every agent.
     // "Reached" shows how well the agent explores, "caught" shows how well the detectors work.
     public class PlantedBugs : IDisposable
     {
@@ -25,28 +25,33 @@ namespace QAHarness
             public bool Undone;
         }
 
-        const int PlacementSeed = 77;
+        const float TourStart = 6f;
+        const float TourStep = 22f;
         const float TriggerRadius = 2.5f;
 
         readonly List<Bug> bugs = new List<Bug>();
         readonly IGameAdapter adapter;
         readonly List<GameObject> walls = new List<GameObject>();
         Collider floor;
+        readonly bool tour;      // detector check: take the player to every bug, one after another
+        int tourIndex;
+        float nextTourTime = TourStart;
 
         public int Total => bugs.Count;
         public int Reached => bugs.Count(b => b.Reached);
         public int Caught => bugs.Count(b => b.Caught);
         public int OtherReports { get; private set; }
 
-        public PlantedBugs(IGameAdapter adapter, CoverageMap map, Vector3 spawn)
+        public PlantedBugs(IGameAdapter adapter, CoverageMap map, Vector3 spawn, int seed, bool tour)
         {
+            this.tour = tour;
             this.adapter = adapter;
             Add("Missing floor", "FallThroughDetector", 15f, RemoveFloor, RestoreFloor, 5f);
             Add("Invisible trap", "StuckDetector", 20f, BuildTrap, RemoveTrap, 18f);
             Add("Health above max", "HealthDetector", 2f, () => adapter.BreakHealth(true), () => adapter.BreakHealth(false), 2f);
             Add("Script error", "ConsoleErrorDetector", 2f, () => new GameObject("Planted script error").AddComponent<PlantedScriptError>(), null, 0f);
             Add("Freeze", "FrameHitchDetector", 2f, () => System.Threading.Thread.Sleep(400), null, 0f);
-            Place(map, spawn);
+            Place(map, spawn, seed);
         }
 
         void Add(string name, string detector, float window, Action start, Action undo, float undoAfter)
@@ -55,9 +60,9 @@ namespace QAHarness
         }
 
         // Spread the bugs over the level, away from the start and from each other.
-        void Place(CoverageMap map, Vector3 spawn)
+        void Place(CoverageMap map, Vector3 spawn, int seed)
         {
-            var rng = new System.Random(PlacementSeed);
+            var rng = new System.Random(seed);
             var spots = map.Spots.Where(s => Vector3.Distance(s.Position, spawn) > 10f).OrderBy(_ => rng.Next()).ToList();
             var chosen = new List<Vector3>();
             for (float spacing = 15f; spacing > 2f && chosen.Count < bugs.Count; spacing -= 3f)
@@ -73,11 +78,19 @@ namespace QAHarness
 
         public void Tick(HarnessContext ctx)
         {
+            if (tour && ctx.SessionTime >= nextTourTime)
+            {
+                if (tourIndex >= bugs.Count) { ctx.RequestStop("Detector check done"); return; }
+                nextTourTime = ctx.SessionTime + TourStep;
+                adapter.Teleport(bugs[tourIndex++].Position + Vector3.up * 0.1f);
+            }
+
             Vector3 p = adapter.Player.position;
             foreach (var b in bugs)
             {
                 if (!b.Reached)
                 {
+                    if (tour && bugs.IndexOf(b) != tourIndex - 1) continue;   // one at a time, so results are clear
                     Vector3 d = b.Position - p;
                     if (Mathf.Abs(d.y) < 3f && new Vector2(d.x, d.z).magnitude < TriggerRadius)
                     {
@@ -109,6 +122,10 @@ namespace QAHarness
             }
             OtherReports = unmatched.Count;
         }
+
+        // For example: Missing floor=caught,Freeze=missed
+        public string TypeResults =>
+            string.Join(",", bugs.Where(b => b.Reached).Select(b => b.Name + "=" + (b.Caught ? "caught" : "missed")));
 
         public IEnumerable<string> TableRows() =>
             bugs.Select(b => $"| {b.Name} | {(b.Reached ? $"yes, {b.ReachedAt:0}s" : "no")} | {(b.Caught ? "yes" : b.Reached ? "MISSED" : "-")} |");

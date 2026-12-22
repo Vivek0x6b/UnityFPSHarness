@@ -11,6 +11,8 @@ namespace QAHarness
         public bool Fire;
         public bool Sprint;
 
+        public string KeysText => $"move=({Move.x:0.0},{Move.y:0.0}) jump={Jump} fire={Fire} sprint={Sprint}";
+
         public override string ToString()
         {
             return $"move=({Move.x:0.0},{Move.y:0.0}) look=({Look.x:0.0},{Look.y:0.0}) jump={Jump} fire={Fire} sprint={Sprint}";

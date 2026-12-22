@@ -12,6 +12,7 @@ namespace QAHarness
         public const string SeedKey = "QAHarness.Seed";
         public const string AgentKey = "QAHarness.Agent";
         public const string PlantKey = "QAHarness.Plant";
+        public const string TourKey = "QAHarness.Tour";
         public const string CompletedKey = "QAHarness.Completed";
         public const string BenchRowsKey = "QAHarness.BenchRows";
         public const string DurationKey = "QAHarness.Duration";
@@ -25,11 +26,12 @@ namespace QAHarness
             Launch(UnityEditor.SessionState.GetInt(SeedKey, 1234),
                    UnityEditor.SessionState.GetFloat(DurationKey, 120f),
                    (AgentKind)UnityEditor.SessionState.GetInt(AgentKey, 0),
-                   UnityEditor.SessionState.GetBool(PlantKey, false));
+                   UnityEditor.SessionState.GetBool(PlantKey, false),
+                   UnityEditor.SessionState.GetBool(TourKey, false));
 #endif
         }
 
-        public static QAHarnessRunner Launch(int seed, float seconds, AgentKind kind = AgentKind.Monkey, bool plantBugs = false)
+        public static QAHarnessRunner Launch(int seed, float seconds, AgentKind kind = AgentKind.Monkey, bool plantBugs = false, bool tour = false)
         {
             var go = new GameObject("QA Harness");
 
@@ -44,6 +46,7 @@ namespace QAHarness
             runner.Seed = seed;
             runner.Kind = kind;
             runner.PlantBugs = plantBugs;
+            runner.Tour = tour;
             runner.SessionSeconds = seconds;
             return runner;
         }

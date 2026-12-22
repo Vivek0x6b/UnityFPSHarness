@@ -46,7 +46,8 @@ namespace QAHarness
 
         public void RecordAction(AgentAction a)
         {
-            string text = a.ToString();
+            // Only log when the keys change. The mouse changes every frame and would push out everything useful.
+            string text = a.KeysText;
             if (text == lastActionText) return;
             lastActionText = text;
             recentActions.Enqueue($"{SessionTime,6:0.0}s  {text}");

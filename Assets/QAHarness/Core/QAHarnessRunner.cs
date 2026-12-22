@@ -13,6 +13,7 @@ namespace QAHarness
         public int Seed = 1234;
         public AgentKind Kind = AgentKind.Monkey;
         public bool PlantBugs = false;
+        public bool Tour = false;
         public float SessionSeconds = 120f;
         public bool GodMode = true;
         public bool StopPlayModeWhenDone = true;
@@ -90,7 +91,7 @@ namespace QAHarness
                 SpawnPosition = adapter.Player.position
             };
             ctx.Agent.Reset(Seed);
-            if (PlantBugs) ctx.Planted = new PlantedBugs(adapter, coverage, ctx.SpawnPosition);
+            if (PlantBugs) ctx.Planted = new PlantedBugs(adapter, coverage, ctx.SpawnPosition, Seed, Tour);
 
             writer = new ReportWriter(adapter.GameName, ctx.Agent.Name, Seed);
             ctx.OnReport = writer.WriteBug;
@@ -303,6 +304,8 @@ namespace QAHarness
             Time.captureDeltaTime = oldCaptureDelta;
         }
 
+        static string Number(float f) => f.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
         void Finish()
         {
             if (finished) return;
@@ -328,6 +331,7 @@ namespace QAHarness
             ctx.Planted?.Score(ctx);
             ctx.Planted?.Dispose();
             writer.WriteSummary(ctx, distance);
+            if (Tour) Debug.Log($"[QAHarness] DETECTOR CHECK: {ctx.Planted.Caught} of {ctx.Planted.Total} planted bugs caught. {ctx.Planted.TypeResults}");
             Debug.Log($"[QAHarness] Session finished: {ctx.StopReason}. Covered {ctx.Coverage.Percent:0}% of the level. {ctx.Bugs.Count} issue(s) found. Reports: {writer.SessionDir}");
 
 #if UNITY_EDITOR
@@ -336,8 +340,8 @@ namespace QAHarness
             if (ctx.Planted != null)
                 UnityEditor.SessionState.SetString(QAHarnessBootstrap.BenchRowsKey,
                     UnityEditor.SessionState.GetString(QAHarnessBootstrap.BenchRowsKey, "") +
-                    $"| {ctx.Agent.Name} | {ctx.SessionTime:0}s | {ctx.Coverage.Percent:0}% | {ctx.Planted.Reached}/{ctx.Planted.Total} | " +
-                    $"{ctx.Planted.Caught}/{ctx.Planted.Reached} | {ctx.Planted.OtherReports} | {ctx.StopReason} |\n");
+                    string.Join(";", ctx.Agent.Name, Seed, (int)ctx.SessionTime, Number(ctx.Coverage.Percent), ctx.Planted.Reached,
+                        ctx.Planted.Caught, ctx.Planted.Total, ctx.Planted.OtherReports, ctx.StopReason, ctx.Planted.TypeResults) + "\n");
             if (StopPlayModeWhenDone) UnityEditor.EditorApplication.isPlaying = false;
 #endif
         }
