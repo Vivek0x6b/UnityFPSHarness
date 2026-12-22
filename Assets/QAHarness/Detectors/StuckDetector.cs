@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace QAHarness
@@ -9,12 +10,12 @@ namespace QAHarness
         public float WindowSeconds = 6f;
         public float MinDistance = 0.5f;
         public float SecondsPerDirection = 0.5f;
-        public float CooldownSeconds = 20f;
+        public float SamePlaceRadius = 3f;   // report each place once, not every few seconds
 
         readonly float[] pushed = new float[4];
         Vector3 anchor;
         float anchorTime;
-        float lastReportTime = -999f;
+        readonly List<Vector3> reportedPlaces = new List<Vector3>();
 
         public string Name => "StuckDetector";
 
@@ -52,9 +53,9 @@ namespace QAHarness
 
             float elapsed = ctx.SessionTime - anchorTime;
             if (elapsed < WindowSeconds || directions < 3) return;
-            if (ctx.SessionTime - lastReportTime < CooldownSeconds) return;
+            if (reportedPlaces.Exists(p => Vector3.Distance(p, player.position) < SamePlaceRadius)) return;
 
-            lastReportTime = ctx.SessionTime;
+            reportedPlaces.Add(player.position);
             ctx.Report(new BugReport
             {
                 Title = "Player appears stuck",

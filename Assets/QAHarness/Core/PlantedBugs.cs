@@ -141,7 +141,7 @@ namespace QAHarness
         // Levels are often built from small tiles, so every floor piece around the player has to go.
         void RemoveFloor()
         {
-            const float half = 2.5f;
+            const float half = 4f;   // wide enough that a sprinting player can't run across it
             Vector3 center = adapter.Player.position + Vector3.up * 0.5f;
             for (float x = -half; x <= half; x += 0.5f)
             for (float z = -half; z <= half; z += 0.5f)
@@ -168,10 +168,11 @@ namespace QAHarness
             foreach (var side in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
             {
                 var wall = new GameObject("Planted invisible wall");
-                wall.transform.position = center + side * 0.75f;
-                wall.AddComponent<BoxCollider>().size = side.x != 0f ? new Vector3(0.2f, 8f, 1.8f) : new Vector3(1.8f, 8f, 0.2f);
+                wall.transform.position = center + side * 1.15f;
+                wall.AddComponent<BoxCollider>().size = side.x != 0f ? new Vector3(1f, 8f, 3.3f) : new Vector3(3.3f, 8f, 1f);
                 walls.Add(wall);
             }
+            Physics.SyncTransforms();   // otherwise a running player can slip out before the walls exist
         }
 
         void RemoveTrap()
