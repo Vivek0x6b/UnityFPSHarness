@@ -62,6 +62,8 @@ namespace QAHarness.EditorTools
                 EditorApplication.Exit(code < 0 ? 3 : code);
                 return;
             }
+            if (QAHarnessCodeReview.Running) { QAHarnessCodeReview.SessionEnded(verdict, page); return; }
+
             // A benchmark has many runs, so it only shows its own table at the end.
             if (verdict != "" && !QAHarnessBenchmark.Running) Application.OpenURL("file:///" + page.Replace('\\', '/').Replace(" ", "%20"));
         }

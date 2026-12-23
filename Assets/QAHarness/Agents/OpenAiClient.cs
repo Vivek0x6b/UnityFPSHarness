@@ -38,13 +38,13 @@ namespace QAHarness
         UnityWebRequest request;
         public bool Busy => request != null;
 
-        public void Send(string system, string user)
+        public void Send(string system, string user, string effort = "low", int maxTokens = 1500, int seconds = 20)
         {
             var body = new Request
             {
                 model = Model,
-                reasoning_effort = "low",
-                max_completion_tokens = 1500,
+                reasoning_effort = effort,
+                max_completion_tokens = maxTokens,
                 response_format = new Format { type = "json_object" },
                 messages = new[]
                 {
@@ -57,7 +57,7 @@ namespace QAHarness
             {
                 uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(body))),
                 downloadHandler = new DownloadHandlerBuffer(),
-                timeout = 20
+                timeout = seconds
             };
             request.SetRequestHeader("Content-Type", "application/json");
             request.SetRequestHeader("Authorization", "Bearer " + Env("OPENAI_API_KEY", ""));
