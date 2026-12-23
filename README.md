@@ -8,13 +8,35 @@ This is the Hunter agent clearing the level. Nobody is touching the keyboard or 
 
 https://github.com/user-attachments/assets/2531af33-8343-4068-a7be-9b5925f9c513
 
-
-
-
-
 I spent a year as a game tester at Keywords Studios. A lot of that job is walking into every corner, trying odd things and writing down exactly what happened. I built this to see how much of that a bot can do.
 
-The game under test is Unity's FPS Microgame. The harness doesn't change any of its code. It plugs in a virtual keyboard and mouse, so the game thinks a person is playing.
+The game under test is Unity's FPS Microgame. I also tried it on FPS Arena, a small game on GitHub that is still being made. The harness doesn't change any of the game's code. It plugs in a virtual keyboard and mouse, so the game thinks a person is playing.
+
+## The bug that blocks the level
+
+The harness found a critical bug in Unity's own template. After a script reload, an enemy can sit at 0 health and never die, so the level can't be finished.
+
+![An enemy with no health left that is still in the level](docs/level-blocked.jpg)
+
+I ran three checks on the same version of the game:
+
+| Check | Result |
+|---|---|
+| Movement (jumping and crouching) | Pass |
+| Normal playthrough | Pass, level finished in 24 seconds |
+| Playthrough after a script reload | Fail, the bot still couldn't finish after 3 minutes |
+
+This happens in the Unity editor when scripts reload while the game is running. It affects people working on the game. Someone playing a finished build shouldn't see it. The cause and the fix are [further down](#a-real-bug-it-found).
+
+## Letting an AI read the code
+
+In the code review, a language model reads the game's scripts and guesses where the bugs are. Each guess has to name a file and a line. Then the bot plays the game to see if any of them happen.
+
+On Unity's template it read 3,129 lines and made 8 guesses. The bot saw one of them happen. The model had pointed to the line in `EnemyManager.cs` that tells the other scripts about a kill before the enemy is removed. It said that if one of those scripts crashes, the dead enemy stays and the level can't end. When the bot ran the reload check, the error went through that same line.
+
+This wasn't a blind test. I already knew about the bug, and the model's instructions tell it to look at events and destroyed objects. The next step is to try it on a game where I don't know the bugs yet.
+
+The bot didn't see the other 7 guesses happen. At least one of those is still a real mistake in the code. `AmmoCounter.cs` has a cleanup function called `Destroy()`, but Unity only calls `OnDestroy()`, so it never runs. So far it hasn't caused a problem in any test.
 
 ## How it works
 
@@ -23,7 +45,7 @@ flowchart LR
     Game[FPS game] -->|position, health, enemies| Agent
     Agent -->|keys and mouse| Input[Virtual keyboard and mouse]
     Input --> Game
-    Game --> Detectors[6 detectors]
+    Game --> Detectors[8 detectors]
     Detectors --> Report[Bug report and screenshot]
     Model[Language model] -.->|what to test next| Agent
 ```
@@ -105,6 +127,10 @@ That check starts with the player standing still. In the long runs the player wa
 | Health | Health below zero or above the maximum |
 | Freeze | A frame that takes longer than 250 ms |
 | NavMesh | Enemies that can't walk because they aren't on the level's walking map |
+| Movement | Jumping again in the air, floating with no ground below, hanging at a ceiling |
+| Progress | An enemy that can't die, or a level that doesn't end when all enemies are gone |
+
+After a run, the harness tries most bugs 3 more times and writes down how often they came back. It then ends with pass or fail and opens a report page. Bugs you have marked as known don't fail the next run.
 
 If the player leaves the level, the report is marked "Needs review". The harness can't tell a cliff from a missing floor, so a person has to look.
 
@@ -131,6 +157,16 @@ The full report also has the steps, the build, the scene, the last keys pressed 
 
 </details>
 
+## A second game
+
+[FPS Arena](https://github.com/LStiffel/unity-fps-arena) is made by someone else and still in development. It needed its own adapter, and then the same bots could play it.
+
+- While testing it I saw enemies standing still. In the GitHub version none of the 12 could walk, because the level pointed to an old walking map. I tested a fix and [reported it](https://github.com/LStiffel/unity-fps-arena/issues/22). The version on the developer's website doesn't have this problem. I added the NavMesh detector because of it.
+- The movement check found a low crate where the player can jump again in the air. It happened again in 3 of 3 tries.
+- It also reported the player hanging under a roof for a moment after a jump. I saw that by hand too, but the harness couldn't repeat it, so that part needs work.
+
+I had seen the crate and the roof by hand before the movement check existed. The bot then found both places without being told where they are.
+
 ## Try it
 
 The game's license doesn't allow sharing its files, so this repo has only the harness and the tests. You add them to your own copy of the game.
@@ -140,7 +176,7 @@ The game's license doesn't allow sharing its files, so this repo has only the ha
 3. Load `Assets/FPS/Scenes/MainScene`.
 4. Pick a session from the QA Harness menu at the top.
 5. Leave the mouse and keyboard alone until it stops.
-6. Choose Open Reports Folder and read `SUMMARY.md` in the newest folder.
+6. Choose Open Reports Folder and open `report.html` in the newest folder. For most sessions it also opens by itself.
 
 The AI agent needs an OpenAI key in an environment variable called `OPENAI_API_KEY`. The other agents don't need one. My first full AI session used about 18,000 tokens.
 
@@ -148,9 +184,9 @@ The Test Runner also has 4 health tests and 2 smoke tests that load the real lev
 
 ## Adding another game
 
-Write one adapter that implements `IGameAdapter`. It tells the harness where the player is, how much health they have, where the enemies are and when the game is over. Start by copying `FpsMicrogameAdapter.cs`.
+Write one adapter that implements `IGameAdapter`. It tells the harness where the player is, how much health they have, where the enemies are and when the game is over. Start by copying `FpsMicrogameAdapter.cs`. The one for FPS Arena is in `Adapters/OtherGames~`.
 
-The game has to use Unity's Input System with WASD and mouse. I've only tried it on the FPS Microgame so far.
+The game has to use Unity's Input System with WASD and mouse. I've tried it on the FPS Microgame and FPS Arena so far.
 
 ## Limits
 
@@ -161,4 +197,4 @@ The game has to use Unity's Input System with WASD and mouse. I've only tried it
 
 ## Credits
 
-The game is Unity's FPS Microgame and belongs to Unity Technologies. None of its files are in this repo.
+The FPS Microgame belongs to Unity Technologies, and FPS Arena belongs to its developer. None of their files are in this repo.
