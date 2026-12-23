@@ -26,6 +26,15 @@ namespace QAHarness
         public string StopReason { get; private set; }
         public readonly List<BugReport> Bugs = new List<BugReport>();
 
+        // While a bug is being repeated, reports go here and are not counted as new bugs.
+        public List<BugReport> RepeatReports;
+
+        const int ReplayFrames = 480;        // 8 seconds
+        const int ExtraFrames = 45;          // keep recording a little after the bug
+        readonly Queue<ReplayFrame> lastFrames = new Queue<ReplayFrame>();
+        BugReport recording;
+        int recordingLeft;
+
         internal System.Action<BugReport> OnReport;
         readonly Queue<string> recentActions = new Queue<string>();
         string lastActionText;
@@ -34,9 +43,23 @@ namespace QAHarness
         {
             bug.Time = SessionTime;
             bug.Position = Adapter.Player != null ? Adapter.Player.position : Vector3.zero;
+            if (RepeatReports != null) { RepeatReports.Add(bug); return; }
+            bug.Replay.AddRange(lastFrames);
+            bug.ReplayBugFrame = bug.Replay.Count;
+            recording = bug;
+            recordingLeft = ExtraFrames;
             bug.RecentActions = recentActions.ToArray();
             Bugs.Add(bug);
             OnReport?.Invoke(bug);
+        }
+
+        public void RecordFrame(ReplayFrame frame)
+        {
+            lastFrames.Enqueue(frame);
+            if (lastFrames.Count > ReplayFrames) lastFrames.Dequeue();
+            if (recording == null) return;
+            recording.Replay.Add(frame);
+            if (--recordingLeft <= 0) recording = null;
         }
 
         public void RequestStop(string reason)

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -21,6 +22,9 @@ namespace QAHarness.EditorTools
         [MenuItem("QA Harness/Run Monkey Session (random seed)", priority = 2)]
         static void RunRandomSeed() => Run(new System.Random().Next(1, 100000));
 
+        [MenuItem("QA Harness/Run Movement Check (jump, crouch, up to 5 min)", priority = 0)]
+        static void RunMovement() => Run(1234, AgentKind.Movement, 300f);
+
         [MenuItem("QA Harness/Run Detector Check (all 5 planted bugs, 2 min)", priority = 39)]
         static void RunDetectorCheck() => Run(1234, AgentKind.Monkey, 180f, true, true);
 
@@ -32,11 +36,31 @@ namespace QAHarness.EditorTools
             EditorUtility.RevealInFinder(dir);
         }
 
+        [MenuItem("QA Harness/Mark Last Run's Bugs as Known", priority = 21)]
+        static void MarkKnown()
+        {
+            string project = Directory.GetParent(Application.dataPath).FullName;
+            string root = Path.Combine(project, "QAReports");
+            string last = Directory.Exists(root)
+                ? Directory.GetFiles(root, "result.json", SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTime).FirstOrDefault()
+                : null;
+            if (last == null) { Debug.LogWarning("[QAHarness] No finished run found."); return; }
+            int added = new KnownIssues(project).Add(JsonUtility.FromJson<ReportData>(File.ReadAllText(last)).bugs);
+            Debug.Log($"[QAHarness] {added} bug(s) added to QAKnownIssues.txt.");
+        }
+
         public static void Run(int seed, AgentKind kind = AgentKind.Monkey, float seconds = DefaultSeconds, bool plantBugs = false, bool tour = false)
         {
             if (EditorApplication.isPlaying)
             {
                 Debug.LogWarning("[QAHarness] Stop Play mode first, then run the session.");
+                return;
+            }
+            // Load changed scripts first, so a run never uses an old version of the harness.
+            AssetDatabase.Refresh();
+            if (EditorApplication.isCompiling)
+            {
+                Debug.LogWarning("[QAHarness] Unity is loading changed scripts. Wait until it is done and start the run again.");
                 return;
             }
             SessionState.SetBool(QAHarnessBootstrap.RunKey, true);

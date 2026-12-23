@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace QAHarness
@@ -17,5 +18,18 @@ namespace QAHarness
         public Vector3? Origin;      // where the problem started, if that is not where the player is now
         public string ScreenshotFile;
         public string[] RecentActions;
+        public List<ReplayFrame> Replay = new List<ReplayFrame>();   // the last seconds before the bug, to repeat it
+        public int ReplayBugFrame;   // where in Replay the bug was reported
+        public int Tries;
+        public int Reproduced;
+    }
+
+    public struct ReplayFrame
+    {
+        public Vector3 Feet;
+        public float Yaw;
+        public float Pitch;
+        public bool OnFloor;
+        public AgentAction Action;
     }
 }

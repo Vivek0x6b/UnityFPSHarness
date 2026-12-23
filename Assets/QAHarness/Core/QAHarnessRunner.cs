@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace QAHarness
 {
-    public enum AgentKind { Monkey, Hunter, AI, Rules }
+    public enum AgentKind { Monkey, Hunter, AI, Rules, Movement }
 
     // Runs one autonomous test session: agent plays, detectors watch, reports get written.
     public class QAHarnessRunner : MonoBehaviour
@@ -21,6 +21,9 @@ namespace QAHarness
         HarnessContext ctx;
         VirtualInputDriver input;
         List<IDetector> detectors;
+        MovementDetector movement;
+        CharacterController body;
+        float testSeconds;
         ReportWriter writer;
         bool finished;
         float distance;
@@ -66,7 +69,7 @@ namespace QAHarness
             adapter.SetGodMode(GodMode);
             yield return new WaitForSeconds(1f); // let the level settle
 
-            input = new VirtualInputDriver(adapter.SprintIsToggle);
+            input = new VirtualInputDriver(adapter.SprintIsToggle, adapter.CrouchKey);
             bool inputWorks = false;
             yield return InputSelfTest(adapter, ok => inputWorks = ok);
             if (!inputWorks)
@@ -99,16 +102,8 @@ namespace QAHarness
             writer = new ReportWriter(adapter.GameName, ctx.Agent.Name, Seed);
             ctx.OnReport = writer.WriteBug;
 
-            detectors = new List<IDetector>
-            {
-                new ConsoleErrorDetector(),
-                new StuckDetector(),
-                new FallThroughDetector(),
-                new HealthDetector(),
-                new FrameHitchDetector(),
-                new NavMeshDetector()
-            };
-            foreach (var d in detectors) d.Begin(ctx);
+            body = adapter.Player.GetComponentInChildren<CharacterController>();
+            StartDetectors();
 
             startTime = Time.time;
             lastPos = adapter.Player.position;
@@ -122,6 +117,8 @@ namespace QAHarness
                 if (adapter.Player == null) { ctx.RequestStop("Player removed from scene"); break; }
                 if (adapter.IsPlayerDead) { ctx.RequestStop("Player died"); break; }
                 if (adapter.IsGameOver) { ctx.RequestStop("Game ended"); break; }
+
+                if (ctx.Agent is MovementAgent tests && tests.Done) { ctx.RequestStop("All movement tests done"); break; }
 
                 if (ctx.Agent is AiAgent ai && ai.FatalError != null)
                 {
@@ -142,6 +139,7 @@ namespace QAHarness
                     MaxHealth = adapter.MaxHealth,
                     Time = ctx.SessionTime,
                     ReportCount = ctx.Bugs.Count,
+                    HangSeconds = movement.HangSeconds,
                     YawPerPixel = yawPerPixel,
                     PitchPerPixel = pitchPerPixel
                 };
@@ -164,6 +162,7 @@ namespace QAHarness
                 ctx.CurrentAction = action;
                 ctx.RecordAction(action);
                 input.Apply(action);
+                ctx.RecordFrame(new ReplayFrame { Feet = Feet(p.position), Yaw = obs.Yaw, Pitch = obs.CameraPitch, OnFloor = movement.OnFloor, Action = action });
 
                 ctx.Planted?.Tick(ctx);
                 foreach (var d in detectors) d.Tick(ctx);
@@ -181,7 +180,85 @@ namespace QAHarness
                 yield return null;
             }
 
+            testSeconds = ctx.SessionTime;
+            bool stillPlaying = adapter.Player != null && !adapter.IsPlayerDead && !adapter.IsGameOver;
+            if (ctx.Planted == null && stillPlaying) yield return RepeatBugs(adapter);
             Finish();
+        }
+
+        void StartDetectors()
+        {
+            movement = new MovementDetector();
+            detectors = new List<IDetector>
+            {
+                new ConsoleErrorDetector(),
+                new StuckDetector(),
+                new FallThroughDetector(),
+                new HealthDetector(),
+                new FrameHitchDetector(),
+                new NavMeshDetector(),
+                movement
+            };
+            foreach (var d in detectors) d.Begin(ctx);
+        }
+
+        Vector3 Feet(Vector3 position) => body != null ? new Vector3(position.x, body.bounds.min.y, position.z) : position;
+
+        // Small differences add up while walking, so a jump bug is repeated from the last time the player
+        // stood on the floor, at least a second before it. Other bugs need the whole recording.
+        static int ReplayStart(BugReport bug)
+        {
+            if (bug.Detector != "MovementDetector") return 0;
+            for (int i = Mathf.Min(bug.ReplayBugFrame - 60, bug.Replay.Count - 1); i > 0; i--)
+                if (bug.Replay[i].OnFloor) return i;
+            return 0;
+        }
+
+        // Goes back to where each bug started and presses the same keys again, to see if it happens every time.
+        IEnumerator RepeatBugs(IGameAdapter adapter)
+        {
+            const int tries = 3, maxBugs = 10;
+            foreach (var bug in ctx.Bugs.Where(b => b.Replay.Count > 0).Take(maxBugs).ToList())
+            {
+                int start = ReplayStart(bug);
+                var first = bug.Replay[start];
+                for (int i = 0; i < tries; i++)
+                {
+                    foreach (var d in detectors) d.End(ctx);
+                    ctx.RepeatReports = new List<BugReport>();
+                    status = $"Repeating {bug.Id}, try {i + 1} of {tries}";
+
+                    adapter.Teleport(first.Feet);
+                    input.Release();
+                    for (float t = 0f; t < 1.2f; t += Time.deltaTime)   // land, then look the same way as before
+                    {
+                        if (adapter.Player == null || adapter.IsPlayerDead) yield break;
+                        Cursor.lockState = CursorLockMode.Locked;
+                        var p = adapter.Player;
+                        var obs = new Observation { Forward = p.forward, CameraPitch = GetCameraPitch(), YawPerPixel = yawPerPixel, PitchPerPixel = pitchPerPixel };
+                        input.Apply(new AgentAction { Look = AgentMath.LookToward(obs, first.Yaw, first.Pitch, Time.deltaTime) });
+                        yield return null;
+                    }
+
+                    StartDetectors();
+                    int after = 60;
+                    for (int f = start; f < bug.Replay.Count + after; f++)
+                    {
+                        if (adapter.Player == null || adapter.IsPlayerDead) yield break;
+                        Cursor.lockState = CursorLockMode.Locked;
+                        ctx.SessionTime = Time.time - startTime;
+                        ctx.CurrentAction = f < bug.Replay.Count ? bug.Replay[f].Action : default;
+                        input.Apply(ctx.CurrentAction);
+                        foreach (var d in detectors) d.Tick(ctx);
+                        yield return null;
+                    }
+
+                    bug.Tries++;
+                    if (ctx.RepeatReports.Any(r => r.Detector == bug.Detector && KnownIssues.Plain(r.Title) == KnownIssues.Plain(bug.Title)))
+                        bug.Reproduced++;
+                }
+                Debug.Log($"[QAHarness] {bug.Id} repeated: {bug.Reproduced} of {bug.Tries} times.");
+            }
         }
 
         IAgent CreateAgent(IGameAdapter adapter, CoverageMap coverage)
@@ -191,6 +268,7 @@ namespace QAHarness
                 case AgentKind.AI: return new AiAgent(adapter, coverage, true, SessionSeconds);
                 case AgentKind.Rules: return new AiAgent(adapter, coverage, false, SessionSeconds);
                 case AgentKind.Hunter: return new HunterAgent();
+                case AgentKind.Movement: return new MovementAgent(adapter, coverage);
                 default: return new RandomAgent();
             }
         }
@@ -339,11 +417,15 @@ namespace QAHarness
             (ctx.Agent as System.IDisposable)?.Dispose();
             ctx.Planted?.Score(ctx);
             ctx.Planted?.Dispose();
-            writer.WriteSummary(ctx, distance);
+            ctx.RepeatReports = null;
+            if (testSeconds > 0f) ctx.SessionTime = testSeconds;
+            string verdict = writer.WriteSummary(ctx, distance);
             if (Tour) Debug.Log($"[QAHarness] DETECTOR CHECK: {ctx.Planted.Caught} of {ctx.Planted.Total} planted bugs caught. {ctx.Planted.TypeResults}");
             Debug.Log($"[QAHarness] Session finished: {ctx.StopReason}. Covered {ctx.Coverage.Percent:0}% of the level. {ctx.Bugs.Count} issue(s) found. Reports: {writer.SessionDir}");
 
 #if UNITY_EDITOR
+            UnityEditor.SessionState.SetString(QAHarnessBootstrap.VerdictKey, verdict);
+            UnityEditor.SessionState.SetString(QAHarnessBootstrap.ReportKey, writer.PagePath);
             if (ctx.StopReason != "Stopped manually")
                 UnityEditor.SessionState.SetBool(QAHarnessBootstrap.CompletedKey, true);
             if (ctx.Planted != null)

@@ -16,6 +16,8 @@ namespace QAHarness
         public const string CompletedKey = "QAHarness.Completed";
         public const string BenchRowsKey = "QAHarness.BenchRows";
         public const string DurationKey = "QAHarness.Duration";
+        public const string VerdictKey = "QAHarness.Verdict";
+        public const string ReportKey = "QAHarness.Report";
 
         // Unity freezes the game when its window is not in front. This has to be off before the first frame,
         // or a benchmark left alone gets stuck at the start of the next run.

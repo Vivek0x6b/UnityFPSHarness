@@ -18,6 +18,7 @@ namespace QAHarness.EditorTools
         const string ActiveKey = "QAHarness.BenchActive";
         const string SecondsKey = "QAHarness.BenchSeconds";
 
+        public static bool Running => SessionState.GetBool(ActiveKey, false);
         static float Seconds => SessionState.GetFloat(SecondsKey, 180f);
 
         static QAHarnessBenchmark()
