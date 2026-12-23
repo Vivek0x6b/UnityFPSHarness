@@ -20,6 +20,7 @@ namespace QAHarness
 
         // Some games hold Shift to sprint, others press it once to switch sprint on or off.
         readonly bool sprintIsToggle;
+        readonly Key crouchKey;
         bool sprinting;
         bool sprintKeyDown;
 
@@ -29,8 +30,9 @@ namespace QAHarness
         readonly InputSettings.EditorInputBehaviorInPlayMode oldEditorBehavior;
 #endif
 
-        public VirtualInputDriver(bool sprintIsToggle)
+        public VirtualInputDriver(bool sprintIsToggle, Key crouchKey)
         {
+            this.crouchKey = crouchKey;
             this.sprintIsToggle = sprintIsToggle;
 
             // By default Unity drops input when the Game view is not focused. Turn that off during a session.
@@ -62,6 +64,7 @@ namespace QAHarness
             if (a.Move.x < -0.3f) keys.Add(Key.A);
             if (a.Jump) keys.Add(Key.Space);
             if (a.Reload) keys.Add(Key.R);
+            if (a.Crouch) keys.Add(crouchKey);
             if (WantsSprintKey(a.Sprint)) keys.Add(Key.LeftShift);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys.ToArray()));
 

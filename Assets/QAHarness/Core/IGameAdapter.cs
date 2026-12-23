@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace QAHarness
 {
@@ -21,6 +22,8 @@ namespace QAHarness
         bool IsPlayerDead { get; }
         bool IsGameOver { get; }
         bool SprintIsToggle { get; } // true if one press switches sprint on or off, false if it is held
+        Key CrouchKey { get; }
+        bool CanFly { get; }         // true while the player has a jetpack or similar
         bool NeedsReload { get; }    // true if the player has to press R before shooting again
         void SetGodMode(bool on);    // lets the bot explore the whole level without dying
         void Teleport(Vector3 floorPosition);

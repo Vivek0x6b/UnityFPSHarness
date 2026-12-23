@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Unity.FPS.Game;
 using Unity.FPS.Gameplay;
 
@@ -12,6 +13,7 @@ namespace QAHarness.Adapters
         CharacterController body;
         Health health;
         Actor playerActor;
+        Jetpack jetpack;
         GameFlowManager flow;
         ActorsManager actors;
         float realMaxHealth = -1f;
@@ -25,6 +27,7 @@ namespace QAHarness.Adapters
             body = player.GetComponent<CharacterController>();
             health = player.GetComponent<Health>();
             playerActor = player.GetComponent<Actor>();
+            jetpack = player.GetComponent<Jetpack>();
             flow = FindAnyObjectByType<GameFlowManager>();
             actors = FindAnyObjectByType<ActorsManager>();
             return health != null;
@@ -37,6 +40,8 @@ namespace QAHarness.Adapters
         public bool IsGameOver => flow != null && flow.GameIsEnding;
 
         public bool SprintIsToggle => false;
+        public Key CrouchKey => Key.C;
+        public bool CanFly => jetpack != null && jetpack.IsJetpackUnlocked;
         public bool NeedsReload => false;   // weapons refill by themselves
 
         public void SetGodMode(bool on)

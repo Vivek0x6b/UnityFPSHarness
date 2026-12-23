@@ -12,7 +12,11 @@ namespace QAHarness
         public float SecondsPerDirection = 0.5f;
         public float SamePlaceRadius = 3f;   // report each place once, not every few seconds
 
+        const float MinPush = 0.2f;          // quick back and forth is the agent hesitating, not pushing
+
         readonly float[] pushed = new float[4];
+        int pushSide = -1;
+        float pushTime;
         Vector3 anchor;
         float anchorTime;
         readonly List<Vector3> reportedPlaces = new List<Vector3>();
@@ -45,8 +49,12 @@ namespace QAHarness
             {
                 Vector3 dir = player.right * move.x + player.forward * move.y;
                 float angle = Mathf.Repeat(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg, 360f);
-                pushed[Mathf.Min(3, (int)(angle / 90f))] += Time.deltaTime;
+                int side = Mathf.Min(3, (int)(angle / 90f));
+                pushTime = side == pushSide ? pushTime + Time.deltaTime : 0f;
+                pushSide = side;
+                if (pushTime >= MinPush) pushed[side] += Time.deltaTime;
             }
+            else pushSide = -1;
 
             int directions = 0;
             foreach (float s in pushed) if (s >= SecondsPerDirection) directions++;

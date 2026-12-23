@@ -24,6 +24,31 @@ namespace QAHarness
             return true;
         }
 
+        public static bool HasLowCeiling(Vector3 floor) =>
+            Physics.Raycast(floor + Vector3.up, Vector3.up, 2.3f, Layers, QueryTriggerInteraction.Ignore);
+
+        // Finds a walkable point next to a position that can really be reached on foot.
+        public static bool TryReach(Vector3 from, Vector3 to, float radius, out Vector3 point)
+        {
+            point = to;
+            for (int i = 0; i < NavMesh.GetSettingsCount(); i++)
+            {
+                var filter = new NavMeshQueryFilter
+                {
+                    agentTypeID = NavMesh.GetSettingsByIndex(i).agentTypeID,
+                    areaMask = NavMesh.AllAreas
+                };
+                if (!NavMesh.SamplePosition(from, out var start, 4f, filter)) continue;
+                if (!NavMesh.SamplePosition(to, out var end, radius, filter)) continue;
+                var path = new NavMeshPath();
+                if (!NavMesh.CalculatePath(start.position, end.position, filter, path)) continue;
+                if (path.status != NavMeshPathStatus.PathComplete) continue;
+                point = end.position;
+                return true;
+            }
+            return false;
+        }
+
         // Describes the shape of a place in words, so an AI has something to reason about.
         public static string Describe(Vector3 position)
         {

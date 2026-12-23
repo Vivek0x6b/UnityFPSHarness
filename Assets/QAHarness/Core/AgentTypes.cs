@@ -11,8 +11,9 @@ namespace QAHarness
         public bool Fire;
         public bool Sprint;
         public bool Reload;
+        public bool Crouch;
 
-        public string KeysText => $"move=({Move.x:0.0},{Move.y:0.0}) jump={Jump} fire={Fire} sprint={Sprint}";
+        public string KeysText => $"move=({Move.x:0.0},{Move.y:0.0}) jump={Jump} fire={Fire} sprint={Sprint}{(Crouch ? " crouch=True" : "")}";
 
         public override string ToString()
         {
@@ -31,6 +32,7 @@ namespace QAHarness
         public float MaxHealth;
         public float Time;
         public int ReportCount;         // bug reports so far
+        public float HangSeconds;       // how long the player has been hanging in the air right now
 
         public float YawPerPixel;       // degrees per mouse pixel, measured by the self-test
         public float PitchPerPixel;     // negative if the game inverts vertical look

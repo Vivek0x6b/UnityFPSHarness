@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using MyFPS.Combat;
 using MyFPS.Game;
 using MyFPS.Weapons;
@@ -48,6 +49,8 @@ namespace QAHarness.Adapters
         public float MaxHealth => health != null ? health.MaxHealth : 0f;
         public bool IsPlayerDead => health != null && health.IsDead;
         public bool SprintIsToggle => true;
+        public Key CrouchKey => Key.LeftCtrl;
+        public bool CanFly => false;
         public bool NeedsReload => weapon != null && weapon.CurrentAmmo <= 0;
 
         public bool IsGameOver
