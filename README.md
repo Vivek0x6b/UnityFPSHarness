@@ -23,7 +23,7 @@ flowchart LR
     Game[FPS game] -->|position, health, enemies| Agent
     Agent -->|keys and mouse| Input[Virtual keyboard and mouse]
     Input --> Game
-    Game --> Detectors[5 detectors]
+    Game --> Detectors[6 detectors]
     Detectors --> Report[Bug report and screenshot]
     Model[Language model] -.->|what to test next| Agent
 ```
@@ -104,6 +104,7 @@ That check starts with the player standing still. In the long runs the player wa
 | Console | Any error or exception |
 | Health | Health below zero or above the maximum |
 | Freeze | A frame that takes longer than 250 ms |
+| NavMesh | Enemies that can't walk because they aren't on the level's walking map |
 
 If the player leaves the level, the report is marked "Needs review". The harness can't tell a cliff from a missing floor, so a person has to look.
 

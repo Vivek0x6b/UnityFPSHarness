@@ -19,17 +19,24 @@ namespace QAHarness.Adapters
         HealthComponent health;
         WeaponController weapon;
         bool sawEnemies;
+        bool sawCountdown;
         float realMaxHealth = -1f;
 
         public string GameName => "FPS Arena";
 
         public bool TryBind()
         {
-            // The player can't move until the 3-2-1 countdown is over and the round starts.
-            if (!RoundManager.RoundInProgress) return false;
-
             player = FindAnyObjectByType<PlayerMotor>();
             if (player == null) return false;
+
+            // The game blocks movement during the 3-2-1 countdown and allows it again on GO.
+            // RoundManager can't be used for this, because MainArena doesn't have one.
+            var controls = player.GetComponent<InputManager>();
+            if (controls == null) return false;
+            bool canMove = controls.onFoot.Movement.enabled;
+            if (!canMove) sawCountdown = true;
+            if (!canMove || (!sawCountdown && FindAnyObjectByType<GameFlowManager>() != null)) return false;
+
             body = player.GetComponent<CharacterController>();
             health = player.GetComponent<HealthComponent>();
             weapon = player.GetComponentInChildren<WeaponController>();

@@ -46,14 +46,17 @@ namespace QAHarness
             // Pick the first adapter that recognizes the game in this scene.
             var adapters = GetComponents<MonoBehaviour>().OfType<IGameAdapter>().ToList();
             IGameAdapter adapter = null;
-            float deadline = Time.realtimeSinceStartup + 10f;
+            float deadline = Time.realtimeSinceStartup + 30f;
             while (adapter == null)
             {
                 adapter = adapters.FirstOrDefault(a => a.TryBind());
                 if (adapter != null) break;
                 if (Time.realtimeSinceStartup > deadline)
                 {
-                    Debug.LogWarning("[QAHarness] No adapter could find a player in this scene. Session cancelled.");
+                    Debug.LogWarning("[QAHarness] No adapter could start in this scene. Open a level with a player first. Session cancelled.");
+#if UNITY_EDITOR
+                    if (StopPlayModeWhenDone) UnityEditor.EditorApplication.isPlaying = false;
+#endif
                     yield break;
                 }
                 yield return null;
@@ -102,7 +105,8 @@ namespace QAHarness
                 new StuckDetector(),
                 new FallThroughDetector(),
                 new HealthDetector(),
-                new FrameHitchDetector()
+                new FrameHitchDetector(),
+                new NavMeshDetector()
             };
             foreach (var d in detectors) d.Begin(ctx);
 
