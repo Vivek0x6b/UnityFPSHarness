@@ -4,6 +4,14 @@
 
 This tool plays a first-person Unity game by itself, watches for bugs and writes a report with a screenshot when something breaks.
 
+This is the Hunter agent clearing the level. Nobody is touching the keyboard or mouse.
+
+https://github.com/user-attachments/assets/2531af33-8343-4068-a7be-9b5925f9c513
+
+
+
+
+
 I spent a year as a game tester at Keywords Studios. A lot of that job is walking into every corner, trying odd things and writing down exactly what happened. I built this to see how much of that a bot can do.
 
 The game under test is Unity's FPS Microgame. The harness doesn't change any of its code. It plugs in a virtual keyboard and mouse, so the game thinks a person is playing.
