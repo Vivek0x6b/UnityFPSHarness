@@ -98,6 +98,18 @@ namespace QAHarness.Adapters
             return found;
         }
 
+        public IEnumerable<EnemyState> GetEnemies()
+        {
+            if (actors == null || actors.Actors == null || playerActor == null) yield break;
+            foreach (var actor in actors.Actors)
+            {
+                if (actor == null || actor.Affiliation == playerActor.Affiliation) continue;
+                var enemyHealth = actor.GetComponent<Health>();
+                if (enemyHealth == null) continue;
+                yield return new EnemyState { Name = actor.name + " " + actor.GetHashCode(), Position = actor.transform.position, Health = enemyHealth.CurrentHealth };
+            }
+        }
+
         public IEnumerable<Landmark> GetLandmarks()
         {
             var list = new List<Landmark>();

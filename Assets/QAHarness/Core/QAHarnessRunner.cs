@@ -181,6 +181,16 @@ namespace QAHarness
             }
 
             testSeconds = ctx.SessionTime;
+            if (Kind == AgentKind.Hunter && ctx.StopReason == "Time limit reached" && ctx.Bugs.All(b => b.Severity != "Critical"))
+                ctx.Report(new BugReport
+                {
+                    Title = "The bot could not finish the level in time",
+                    Severity = "Needs review",
+                    Category = "Game progress",
+                    Detector = "Playthrough",
+                    Expected = $"The level can be finished in {SessionSeconds:0} seconds.",
+                    Actual = $"{adapter.GetEnemies().Count()} enemies were left. The bot may have played badly, so a person should check."
+                });
             bool stillPlaying = adapter.Player != null && !adapter.IsPlayerDead && !adapter.IsGameOver;
             if (ctx.Planted == null && stillPlaying) yield return RepeatBugs(adapter);
             Finish();
@@ -197,12 +207,16 @@ namespace QAHarness
                 new HealthDetector(),
                 new FrameHitchDetector(),
                 new NavMeshDetector(),
+                new ProgressDetector(),
                 movement
             };
             foreach (var d in detectors) d.Begin(ctx);
         }
 
         Vector3 Feet(Vector3 position) => body != null ? new Vector3(position.x, body.bounds.min.y, position.z) : position;
+
+        // These describe a state of the level that stays the same, or need something special first, like a kill.
+        static readonly string[] NotRepeated = { "ProgressDetector", "NavMeshDetector", "Playthrough", "ConsoleErrorDetector" };
 
         // Small differences add up while walking, so a jump bug is repeated from the last time the player
         // stood on the floor, at least a second before it. Other bugs need the whole recording.
@@ -218,7 +232,7 @@ namespace QAHarness
         IEnumerator RepeatBugs(IGameAdapter adapter)
         {
             const int tries = 3, maxBugs = 10;
-            foreach (var bug in ctx.Bugs.Where(b => b.Replay.Count > 0).Take(maxBugs).ToList())
+            foreach (var bug in ctx.Bugs.Where(b => b.Replay.Count > 0 && !NotRepeated.Contains(b.Detector)).Take(maxBugs).ToList())
             {
                 int start = ReplayStart(bug);
                 var first = bug.Replay[start];

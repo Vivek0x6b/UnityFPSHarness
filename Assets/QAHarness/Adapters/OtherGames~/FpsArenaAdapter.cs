@@ -21,6 +21,7 @@ namespace QAHarness.Adapters
         WeaponController weapon;
         bool sawEnemies;
         bool sawCountdown;
+        RestartTarget restartCube;
         float realMaxHealth = -1f;
 
         public string GameName => "FPS Arena";
@@ -41,6 +42,7 @@ namespace QAHarness.Adapters
             body = player.GetComponent<CharacterController>();
             health = player.GetComponent<HealthComponent>();
             weapon = player.GetComponentInChildren<WeaponController>();
+            restartCube = FindAnyObjectByType<RestartTarget>(FindObjectsInactive.Include);
             return body != null && health != null;
         }
 
@@ -58,7 +60,8 @@ namespace QAHarness.Adapters
             get
             {
                 if (Enemy.Active.Count > 0) sawEnemies = true;
-                return sawEnemies && Enemy.Active.Count == 0;
+                // The game shows a cube to shoot when the level is won.
+                return sawEnemies && Enemy.Active.Count == 0 && (restartCube == null || restartCube.gameObject.activeInHierarchy);
             }
         }
 
@@ -113,6 +116,16 @@ namespace QAHarness.Adapters
                 position = target;
             }
             return found;
+        }
+
+        public IEnumerable<EnemyState> GetEnemies()
+        {
+            foreach (var enemy in FindObjectsByType<Enemy>(FindObjectsSortMode.None))
+            {
+                var enemyHealth = enemy.GetComponent<HealthComponent>();
+                if (enemyHealth != null)
+                    yield return new EnemyState { Name = enemy.name + " " + enemy.GetHashCode(), Position = enemy.transform.position, Health = enemyHealth.CurrentHealth };
+            }
         }
 
         public IEnumerable<Landmark> GetLandmarks()

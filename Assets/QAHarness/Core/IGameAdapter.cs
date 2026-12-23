@@ -11,6 +11,13 @@ namespace QAHarness
         public Vector3 Position;
     }
 
+    public struct EnemyState
+    {
+        public string Name;      // the same enemy keeps the same name
+        public Vector3 Position;
+        public float Health;
+    }
+
     // The only game-specific part of the harness. One small adapter per game.
     public interface IGameAdapter
     {
@@ -31,6 +38,9 @@ namespace QAHarness
 
         // Closest enemy, preferring one the player can see. Return false if the game has none.
         bool TryGetEnemy(Vector3 eye, out Vector3 position, out bool visible);
+
+        // Every enemy that is still in the level, also one with no health left.
+        IEnumerable<EnemyState> GetEnemies();
 
         // Interesting things the AI may choose to test.
         IEnumerable<Landmark> GetLandmarks();

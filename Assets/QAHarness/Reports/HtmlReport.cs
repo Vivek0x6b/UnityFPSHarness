@@ -9,7 +9,7 @@ namespace QAHarness
     // Turns one session into a single web page. No internet needed, the pictures are in the same folder.
     public static class HtmlReport
     {
-        const string Css = @"
+        internal const string Css = @"
 :root{--bg:#f4f5f3;--card:#fff;--ink:#1c2420;--soft:#5d6963;--line:#dce1dd;--red:#b3261e;--amber:#8a5a00;--green:#1f6b43;--blue:#2b5f8a}
 @media(prefers-color-scheme:dark){:root{--bg:#121614;--card:#1b211e;--ink:#e8ece9;--soft:#9aa7a0;--line:#2e3733;--red:#ff8a80;--amber:#f0b84d;--green:#7ed3a2;--blue:#8fc1ea}}
 *{box-sizing:border-box}
@@ -41,7 +41,7 @@ p{margin:0 0 10px;max-width:70ch}
 .map{max-width:560px;width:100%;border-radius:6px;display:block}
 @media(max-width:760px){.bug{grid-template-columns:1fr}.verdict{font-size:26px}}";
 
-        static string E(string s) => (s ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+        internal static string E(string s) => (s ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
         static string N(float v, string format = "0.0") => v.ToString(format, CultureInfo.InvariantCulture);
         static string Clock(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
 
@@ -90,12 +90,12 @@ p{margin:0 0 10px;max-width:70ch}
             if (d.bugs.Count == 0) return "No bugs found in this run.";
             if (d.verdict == "PASS") return "Nothing new. Every bug in this run was already known.";
             string count = fresh == 1 ? "1 new bug" : fresh + " new bugs";
-            return d.verdict == "FAIL" ? count + " in this run." : count + " that could not be repeated. A person should look.";
+            return d.verdict == "FAIL" ? $"The game has {count}." : $"{count} could not be repeated. A person should look.";
         }
 
         static int Rank(string severity) => Array.IndexOf(new[] { "Critical", "Major", "Minor" }, severity) is int i && i >= 0 ? i : 9;
 
-        static void Fact(StringBuilder sb, string name, string value) => sb.Append($"<div><dt>{E(name)}</dt><dd>{E(value)}</dd></div>");
+        internal static void Fact(StringBuilder sb, string name, string value) => sb.Append($"<div><dt>{E(name)}</dt><dd>{E(value)}</dd></div>");
 
         static void Bug(StringBuilder sb, BugEntry b)
         {
@@ -115,7 +115,7 @@ p{margin:0 0 10px;max-width:70ch}
             sb.Append("</dl></div></article>");
         }
 
-        static void Row(StringBuilder sb, string name, string html) => sb.Append($"<dt>{E(name)}</dt><dd>{html}</dd>");
+        internal static void Row(StringBuilder sb, string name, string html) => sb.Append($"<dt>{E(name)}</dt><dd>{html}</dd>");
 
         // Same objects are grouped, so one bad crate stands out next to twenty normal walls.
         static void Tests(StringBuilder sb, List<TestEntry> tests)

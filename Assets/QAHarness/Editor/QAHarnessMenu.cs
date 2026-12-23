@@ -13,8 +13,8 @@ namespace QAHarness.EditorTools
         [MenuItem("QA Harness/Run AI Session (uses OpenAI credit)", priority = 0)]
         static void RunAi() => Run(1234, AgentKind.AI, 180f);
 
-        [MenuItem("QA Harness/Run Hunter Session (seed 1234)", priority = 0)]
-        static void RunHunter() => Run(1234, AgentKind.Hunter);
+        [MenuItem("QA Harness/Run Playthrough (Hunter, can the level be finished?, up to 5 min)", priority = 0)]
+        static void RunHunter() => Run(1234, AgentKind.Hunter, 300f);
 
         [MenuItem("QA Harness/Run Monkey Session (seed 1234)", priority = 1)]
         static void RunFixedSeed() => Run(1234);
